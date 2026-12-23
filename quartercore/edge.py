@@ -28,6 +28,8 @@
 #   achievements, release countdown
 # Modified by wwoutt, 2026-12-23: widgets 64-68 (deskwidgets.py): wishlist deals, controllers, tasks,
 #   Pomodoro, stopwatch and timers
+# Modified by wwoutt, 2026-12-23: widgets 69-73 (notewidgets.py): notepad, clipboard history, next appointment,
+#   unread e-mail, world clocks
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -57,6 +59,7 @@ from . import gamewidgets as game
 from . import playwidgets as play
 from . import onlinewidgets as online
 from . import deskwidgets as desk
+from . import notewidgets as notes
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -203,6 +206,15 @@ WIDGET_DEFAULTS = {
          "workMinutes": 25, "breakMinutes": 5, "longBreakMinutes": 15, "rounds": 4, "autoStart": True},
     68: {"name": "Stopwatch and Timers", "template": "xeneon-timers", "headerText": "Timers",
          "dataColor": "#fbbf24", "presets": "1, 5, 10, 25"},
+    69: {"name": "Notepad", "template": "xeneon-notes", "headerText": "Notes", "dataColor": "#fde047"},
+    70: {"name": "Clipboard History", "template": "xeneon-clipboard", "headerText": "Clipboard",
+         "dataColor": "#94a3b8", "count": 10},
+    71: {"name": "Next Appointment", "template": "xeneon-appointment", "headerText": "Next appointment",
+         "dataColor": "#60a5fa", "icsUrl": "", "calendarEntity": ""},
+    72: {"name": "Unread Mail", "template": "xeneon-mail", "headerText": "Mail", "dataColor": "#f472b6",
+         "imapHost": "", "imapPort": 993, "imapUser": "", "imapPassword": "", "folder": "INBOX"},
+    73: {"name": "World Clocks", "template": "xeneon-world-clocks", "headerText": "World clocks",
+         "dataColor": "#38bdf8", "zones": "Europe/London, America/New_York, Asia/Tokyo", "showSeconds": False},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -894,6 +906,11 @@ class Edge(QObject):
         self._obs = None
         self._pings = {}
         self._wishlist = desk.Wishlist()
+        self._notes = notes.Notes()
+        self._clipboard = None
+        self._clip_items = []
+        self._ics = notes.IcsCalendar()
+        self._mailbox = notes.Mailbox()
         self._local_tasks = desk.LocalTasks()
         self._pomodoro = desk.Pomodoro()
         self._clocks = desk.Clocks()
@@ -1205,6 +1222,19 @@ class Edge(QObject):
                 out[key] = self._pomodoro.view(s)
             elif t == "xeneon-timers":
                 out[key] = self._clocks.view(desk.minute_list(s.get("presets")))
+            elif t == "xeneon-notes":
+                out[key] = {"available": True, "text": self._notes.text(key)}
+            elif t == "xeneon-clipboard":
+                out[key] = notes.clipboard_view(self._clip_items, self._clipboard_source().source,
+                                                int(s.get("count") or 10))
+            elif t == "xeneon-appointment":
+                found = raw.get(key + ":calendar")     # (events, error) once read
+                out[key] = notes.appointment_view(found[0] if found else None, datetime.now().astimezone(),
+                                                  found[1] if found else "")
+            elif t == "xeneon-mail":
+                out[key] = notes.mail_view(raw.get(key + ":mail"))
+            elif t == "xeneon-world-clocks":
+                out[key] = notes.clocks_view(notes.zone_list(s.get("zones")), seconds=bool(s.get("showSeconds")))
             elif t == "xeneon-board-temps":
                 out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
             elif t == "xeneon-voltages":
@@ -1323,6 +1353,7 @@ class Edge(QObject):
             self._obs.close()
         self._tick_online(items, templates)
         self._tick_desk(items, templates)
+        self._tick_notes(items)
         if "xeneon-logins" in templates and (self._ticks % 60 == 0 or "xeneon-logins" not in self._raw):
             hours = max(1, min(168, int(next(i["settings"] for i in items
                                              if i["template"] == "xeneon-logins").get("hours") or 24)))
@@ -1416,6 +1447,58 @@ class Edge(QObject):
             for timer in self._clocks.tick():
                 desk.desktop_notify(self.tr("Timer"), self.tr("%1 minutes are over").replace(
                     "%1", "%g" % timer["minutes"]))
+
+    def _tick_notes(self, items):
+        """Widgets 71 and 72: the calendar every 10 minutes, the mailbox every 2."""
+        for item in items:
+            t, s, key = item["template"], item["settings"], item["key"]
+            if t == "xeneon-appointment" and (self._ticks % 600 == 0 or key + ":calendar" not in self._raw):
+                entity, url = (s.get("calendarEntity") or "").strip(), (s.get("icsUrl") or "").strip()
+                if entity:
+                    self._read_ha_calendar(key, entity)
+                else:
+                    self._background(key + ":calendar", lambda u=url: self._read_ics(u))
+            elif t == "xeneon-clipboard" and self._ticks % 2 == 0:
+                self._clip_items = self._clipboard_source().items()
+            elif t == "xeneon-mail" and (self._ticks % 120 == 0 or key + ":mail" not in self._raw):
+                account = ((s.get("imapHost") or "").strip(), int(s.get("imapPort") or 993),
+                           (s.get("imapUser") or "").strip(), s.get("imapPassword") or "",
+                           (s.get("folder") or "INBOX").strip())
+                self._background(key + ":mail", lambda a=account: self._mailbox.read(*a))
+
+    def _read_ics(self, url):
+        found = self._ics.read(url)
+        return found.get("events"), found.get("error", "")
+
+    def _read_ha_calendar(self, key, entity):
+        ha = self.home_assistant
+        if ha is None or not ha.configured:
+            self._raw[key + ":calendar"] = (None, "noHa")
+            return
+        start = datetime.now(timezone.utc)
+        end = start + timedelta(days=60)
+        stamp = "%Y-%m-%dT%H:%M:%SZ"
+
+        def done(items, error):
+            self._raw[key + ":calendar"] = (None, "haError") if error else (notes.ha_events(items), "")
+            self._rebuild()
+        ha.calendar_events(entity, start.strftime(stamp), end.strftime(stamp), done)
+
+    def _clipboard_source(self):
+        if self._clipboard is None:
+            self._clipboard = notes.Clipboard()
+        return self._clipboard
+
+    @Slot(int)
+    def copyClip(self, index):
+        """A tap on a clipboard entry: it goes back on the clipboard."""
+        if 0 <= index < len(self._clip_items):
+            self._clipboard_source().copy(self._clip_items[index])
+            self.backend.notify.emit(self.tr("Copied"), True)
+
+    @Slot(str, str)
+    def saveNote(self, key, text):
+        self._notes.save(key, text)
 
     def _read_ha_tasks(self, key, entity):
         ha = self.home_assistant

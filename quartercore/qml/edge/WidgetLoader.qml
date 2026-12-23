@@ -15,6 +15,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 54-58
 // Modified by wwoutt, 2026-12-23: widgets 59-63
 // Modified by wwoutt, 2026-12-23: widgets 64-68
+// Modified by wwoutt, 2026-12-23: widgets 69-73
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -89,6 +90,11 @@ Loader {
     Component { id: tasks; TasksWidget { widget: loader.widget; info: loader.info } }
     Component { id: pomodoro; PomodoroWidget { widget: loader.widget; info: loader.info } }
     Component { id: timers; TimersWidget { widget: loader.widget; info: loader.info } }
+    Component { id: notes; NotesWidget { widget: loader.widget; info: loader.info } }
+    Component { id: clipboard; ClipboardWidget { widget: loader.widget; info: loader.info } }
+    Component { id: appointment; AppointmentWidget { widget: loader.widget; info: loader.info } }
+    Component { id: mail; MailWidget { widget: loader.widget; info: loader.info } }
+    Component { id: worldClocks; WorldClocksWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -117,6 +123,8 @@ Loader {
         "xeneon-ping": ping, "xeneon-discord": discord, "xeneon-twitch": twitch,
         "xeneon-achievements": achievements, "xeneon-release": release,
         "xeneon-wishlist": wishlist, "xeneon-controllers": controllers, "xeneon-tasks": tasks,
-        "xeneon-pomodoro": pomodoro, "xeneon-timers": timers
+        "xeneon-pomodoro": pomodoro, "xeneon-timers": timers,
+        "xeneon-notes": notes, "xeneon-clipboard": clipboard, "xeneon-appointment": appointment,
+        "xeneon-mail": mail, "xeneon-world-clocks": worldClocks
     })[widget.template] || null
 }

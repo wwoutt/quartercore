@@ -47,7 +47,9 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 54: N_("Steam Launcher"), 55: N_("Steam Friends"), 56: N_("Power Profile"), 57: N_("Game Mode"),
                 58: N_("Recording"), 59: N_("Ping"), 60: N_("Discord"), 61: N_("Twitch"),
                 62: N_("Achievements"), 63: N_("Release Countdown"), 64: N_("Wishlist Deals"),
-                65: N_("Controllers"), 66: N_("Tasks"), 67: N_("Pomodoro"), 68: N_("Stopwatch and Timers")}
+                65: N_("Controllers"), 66: N_("Tasks"), 67: N_("Pomodoro"), 68: N_("Stopwatch and Timers"),
+                69: N_("Notepad"), 70: N_("Clipboard History"), 71: N_("Next Appointment"), 72: N_("Unread Mail"),
+                73: N_("World Clocks")}
 WATCH_INTERVAL_MS = 3000
 
 

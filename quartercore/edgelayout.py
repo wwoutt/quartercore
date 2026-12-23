@@ -14,6 +14,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 54-58 (secret: shown as dots in the editor)
 # Modified by wwoutt, 2026-12-23: settings of widgets 59-63
 # Modified by wwoutt, 2026-12-23: settings of widgets 64-68
+# Modified by wwoutt, 2026-12-23: settings of widgets 69-73
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -366,6 +367,28 @@ FIELDS = {
     "xeneon-timers": [
         DATA_COLOR, HEADER,
         {"name": "presets", "label": N_("Timer buttons (minutes, separated by commas)"), "kind": "text", "max": 60}],
+    "xeneon-notes": [DATA_COLOR, HEADER],
+    "xeneon-clipboard": [
+        DATA_COLOR, HEADER, {"name": "count", "label": N_("Entries"), "kind": "int", "min": 3, "max": 30}],
+    "xeneon-appointment": [
+        DATA_COLOR, HEADER,
+        {"name": "icsUrl", "label": N_("Calendar link (iCal, .ics)"), "kind": "text", "max": 2000, "optional": True,
+         "secret": True},
+        {"name": "calendarEntity", "label": N_("Or a Home Assistant calendar"), "kind": "text", "max": 255,
+         "optional": True}],
+    "xeneon-mail": [
+        DATA_COLOR, HEADER,
+        {"name": "imapHost", "label": N_("IMAP server"), "kind": "text", "max": 253, "optional": True},
+        {"name": "imapPort", "label": N_("Port (993: TLS, 143: STARTTLS)"), "kind": "int", "min": 1, "max": 65535},
+        {"name": "imapUser", "label": N_("User name"), "kind": "text", "max": 254, "optional": True},
+        {"name": "imapPassword", "label": N_("Password (an app password)"), "kind": "text", "max": 256,
+         "optional": True, "secret": True},
+        {"name": "folder", "label": N_("Folder"), "kind": "text", "max": 200}],
+    "xeneon-world-clocks": [
+        DATA_COLOR, HEADER,
+        {"name": "zones", "label": N_("Time zones (e.g. Tokyo=Asia/Tokyo, separated by commas)"), "kind": "text",
+         "max": 500},
+        {"name": "showSeconds", "label": N_("Show seconds"), "kind": "bool"}],
     "xeneon-recorder": [
         DATA_COLOR, HEADER,
         {"name": "obsUrl", "label": N_("OBS WebSocket address"), "kind": "text", "max": 200},

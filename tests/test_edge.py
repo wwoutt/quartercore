@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-68, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 69)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 68)
+        # The 16 of OpenLinkHub and Quartercore's own 17-73, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 74)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 73)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -599,6 +599,30 @@ class EdgeTest(unittest.TestCase):
         self.edge.addTimer(1.0)
         self.assertEqual(self.data(68)["presets"], [1, 5, 10, 25])
         self.assertEqual(len(self.data(68)["timers"]), 1)
+
+    def test_note_widgets_69_to_73(self):
+        from quartercore import notewidgets as notes
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        self.edge._notes = notes.Notes(Path(self.tmp.name) / "notes.json")
+        self.edge._ics = notes.IcsCalendar(lambda url: "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20991231T100000Z\n"
+                                                       "DTEND:20991231T110000Z\nSUMMARY:Far away\nEND:VEVENT\n"
+                                                       "END:VCALENDAR\n")
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget in (69, 71, 73):
+            self.editor.add(widget)
+        self.editor.save()
+        item = next(i for i in self.edge._all() if i["template"] == "xeneon-appointment")
+        item["settings"]["icsUrl"] = "https://calendar.example/feed.ics"
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: self.data(69).get("available") and self.data(73).get("available")))
+        self.assertEqual(len(self.data(73)["clocks"]), 3)
+        key = next(i["key"] for i in self.edge._all() if i["template"] == "xeneon-notes")
+        self.edge.saveNote(key, "remember this")
+        self.assertTrue(wait(lambda: self.data(69)["text"] == "remember this"))
+        # The event is decades away: further than the 60 days the widget looks ahead
+        self.assertTrue(wait(lambda: self.data(71).get("available") and self.data(71)["next"] is None))
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

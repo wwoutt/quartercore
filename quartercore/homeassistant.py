@@ -3,6 +3,7 @@
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-11: per tile a status entity and own rules (state -> colour and text)
 # Modified by wwoutt, 2026-12-23: to-do lists (todo.get_items, add_item, update_item, remove_item)
+# Modified by wwoutt, 2026-12-23: calendar events (GET /api/calendars/<entity>)
 #
 # Uses Home Assistant's REST API (GET /api/states, POST /api/services/<domain>/<service>)
 # with a long-lived access token the user makes in their Home Assistant profile.
@@ -11,7 +12,7 @@
 
 import json
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QUrl, QUrlQuery, Signal, Slot
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 TIMEOUT_MS = 8000
@@ -285,6 +286,22 @@ class HomeAssistant(QObject):
             answer = (data or {}).get("service_response") or {}
             done(list((answer.get(entity_id) or {}).get("items") or []), "")
         reply.finished.connect(lambda: self._finish(reply, finished))
+
+    def calendar_events(self, entity_id, start, end, done):
+        """Events of a calendar between two ISO times: done(items or None, error)."""
+        if not self.configured:
+            done(None, "noHa")
+            return
+        query = QUrlQuery()
+        query.addQueryItem("start", start)
+        query.addQueryItem("end", end)
+        request = self._request("/api/calendars/" + QUrl.toPercentEncoding(entity_id).data().decode())
+        url = request.url()
+        url.setQuery(query)
+        request.setUrl(url)
+        reply = self.manager.get(request)
+        reply.finished.connect(lambda: self._finish(reply, lambda data, error: done(
+            None if error else (data if isinstance(data, list) else []), error)))
 
     def todo_change(self, service, data, done=None):
         """todo.add_item, update_item or remove_item; done() afterwards."""
