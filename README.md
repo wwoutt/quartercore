@@ -133,6 +133,9 @@ not audited by an independent developer.
     online, the **power profile**, a **game mode** button (Do Not Disturb,
     performance and a fan profile) and **recording** buttons for OBS or
     gpu-screen-recorder.
+  - **Online gaming** (0.27): **ping** to a game server, your **Discord**
+    voice channel with mute and deafen buttons, live **Twitch** channels,
+    Steam **achievements** of your last game and a **release countdown**.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

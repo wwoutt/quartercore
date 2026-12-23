@@ -3,6 +3,24 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.27.0 (2026-12-23)
+
+Five new kiosk widgets for playing online:
+
+- **Ping**: round trip time to a game server, with average, jitter, loss and a
+  graph. Uses the ping program, or the time a TCP connection takes when you set a port.
+- **Discord**: the voice channel you're in, who's there, and buttons to mute and
+  deafen. Discord only allows this for apps of your own: make an app at
+  discord.com/developers, put its client ID and secret in the widget's settings
+  and allow it once in the window Discord shows. The token is kept in
+  `~/.config/Quartercore/discord-token.json`, readable only by you.
+- **Twitch**: which of your channels are live, with game and viewers; a tap opens
+  the stream. Needs the client ID and secret of an app you register at dev.twitch.tv.
+- **Achievements**: Steam achievements of the game you play or played last, with
+  the most recent ones. Needs your Steam Web API key; your game details must be public.
+- **Release countdown**: days until a game comes out, from your own date or the
+  date on its Steam store page.
+
 ## 0.26.0 (2026-12-23)
 
 Five new kiosk widgets for gaming:
