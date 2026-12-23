@@ -1,6 +1,7 @@
 # Tests for the native XENEON EDGE kiosk against the fake OpenLinkHub
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-11-12: running average and step of the GPU load gauge
 #
 # Run: python3 -m unittest discover -s tests
 
@@ -166,6 +167,27 @@ class WidgetDataTest(unittest.TestCase):
         sunday_first = e.calendar_days(2026, 11, True, datetime(2026, 11, 10))
         self.assertEqual((sunday_first[0]["day"], sunday_first[0]["muted"]), (1, False))
         self.assertTrue(e.calendar_days(2027, 1, False, datetime(2026, 11, 10))[0]["muted"])
+
+
+class RunningAverageTest(unittest.TestCase):
+    def test_averages_the_last_readings(self):
+        values = []
+        self.assertEqual([e.running_average(values, v, size=3) for v in (30, 15, 15, 30, 15)],
+                         [30, 22, 20, 20, 20])
+        self.assertEqual(len(values), 3)
+
+    def test_no_reading_resets(self):
+        values = [40, 40]
+        self.assertIsNone(e.running_average(values, None))
+        self.assertEqual(e.running_average(values, 10), 10)
+
+    def test_steady_ignores_small_changes(self):
+        shown = None
+        seen = []
+        for v in (20, 21, 22, 19, 23, 40, 38, None, 5):
+            shown = e.steady(shown, v, step=3)
+            seen.append(shown)
+        self.assertEqual(seen, [20, 20, 20, 20, 23, 40, 40, None, 5])
 
 
 class FakeSensors:

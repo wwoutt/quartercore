@@ -6,6 +6,8 @@
 # processes, system info), not in OpenLinkHub.
 # Modified by wwoutt, 2026-11-11: Home Assistant tiles with a status entity and own colour rules
 # Modified by wwoutt, 2026-11-12: batteries of other devices (Razer, Bluetooth, ...) in the battery widget
+# Modified by wwoutt, 2026-11-12: the GPU load gauge shows a running average (it jumped every second)
+#   and only moves for a change of GPU_LOAD_STEP points or more
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -28,6 +30,10 @@ from .batteries import other_batteries
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
 TICK_MS = 1000
+# The GPU load gauge averages the last readings: nvidia-smi jumps 15 points from second to second,
+# and every jump showed stripes on the XENEON EDGE (it hangs on the Intel port)
+GPU_LOAD_AVERAGE = 5
+GPU_LOAD_STEP = 3
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 
 
@@ -396,6 +402,25 @@ def storage_temperatures(data, settings):
     return rows
 
 
+def running_average(values, value, size=GPU_LOAD_AVERAGE):
+    """Adds value to the list values (at most size long) and returns their rounded mean;
+    None (no reading) empties the list, so a stale average is not shown."""
+    if value is None:
+        values.clear()
+        return None
+    values.append(value)
+    del values[:-size]
+    return round(sum(values) / len(values))
+
+
+def steady(shown, value, step=GPU_LOAD_STEP):
+    """Keeps the shown value until value differs by step or more, so small wobbles
+    don't redraw the gauge; None (no reading) is shown at once."""
+    if shown is None or value is None or abs(value - shown) >= step:
+        return value
+    return shown
+
+
 def battery_rows(systray, settings, others=None):
     """OpenLinkHub's batteries, then the ones Quartercore reads itself (batteries.py)."""
     wanted = settings.get("batteryDevice") or ""
@@ -558,6 +583,8 @@ class Edge(QObject):
         self.cpu_load = self.sensors.CpuLoad()
         self.gpu = self.sensors.GpuReader(self)
         self.gpu.updated.connect(self._gpu_done)
+        self._gpu_loads = []
+        self._gpu_load_shown = None
         self.media_player = media or media_module.Media(self)
         self.media_player.updated.connect(self._media_done)
         # Tests and screenshots with the fake point this at the fake OpenLinkHub
@@ -689,6 +716,8 @@ class Edge(QObject):
 
     def _gpu_done(self):
         self._raw["gpuTemp"], self._raw["gpuLoad"] = self.gpu.temperature, self.gpu.load
+        self._gpu_load_shown = steady(self._gpu_load_shown, running_average(self._gpu_loads, self.gpu.load))
+        self._raw["gpuLoadAverage"] = self._gpu_load_shown
         self._rebuild()
 
     def _media_done(self):
@@ -711,7 +740,7 @@ class Edge(QObject):
                 v = number(raw.get("cpuTemp" if t == "xeneon-cpu-temp" else "gpuTemp"))
                 out[key] = {"value": to_unit(v, s.get("unit")) if v is not None else None}
             elif t in ("xeneon-cpu-load", "xeneon-gpu-load"):
-                out[key] = {"value": number(raw.get("cpuLoad" if t == "xeneon-cpu-load" else "gpuLoad"))}
+                out[key] = {"value": number(raw.get("cpuLoad" if t == "xeneon-cpu-load" else "gpuLoadAverage"))}
             elif t in ("xeneon-device-temp", "xeneon-device-rpm"):
                 out[key] = {"value": device_value(raw.get("devices"), s, t == "xeneon-device-temp")}
             elif t == "xeneon-cooling-overview":
