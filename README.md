@@ -104,6 +104,14 @@ not audited by an independent developer.
     can show the state of another entity ("Status from", e.g. a garage button
     with the door sensor), and has its own rules: when the state is `on`, `heat`
     or `> 25`, the tile gets the colour and the text you choose.
+  - **Cooling and power widgets** (0.20): a live **fan curve** of a temperature
+    profile with a dot at the current temperature, the **AIO cooler** (liquid
+    temperature, pump speed and a graph), the **power supply rails** (voltage,
+    current and power per rail, red outside the ATX tolerance of 5 %), **energy
+    costs** of today, this week and this month (added up from the power supply
+    and kept in `~/.config/Quartercore/energy.json`) and **RGB effects**: one tap
+    sets an effect on every device that has it. Each one says so when the
+    hardware or OpenLinkHub isn't there, so they can be added on any computer.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
@@ -154,11 +162,19 @@ not audited by an independent developer.
   Fusion style.
 
 ## Install
+1. Install the [requirements](#requirements) (OpenLinkHub and PySide6).
+2. Download the newest release from the
+   [releases page](https://github.com/wwoutt/quartercore/releases) (under
+   *Assets*: *Source code (zip)*), or clone the repository.
+3. Unpack it, open a terminal in the folder and run:
 ```bash
 ./install.sh            # installs for your user, adds "Quartercore" to the menu
 ./install.sh --remove   # uninstalls
 ```
+No root is needed. `install.sh` tells you what is missing. To update, download
+the new release and run `./install.sh` again; your settings and layout stay.
 Or run it from the source folder: `python3 -m quartercore [--url http://host:port]`.
+What changed per version: [CHANGELOG.md](CHANGELOG.md).
 
 ## quartercore-core: devices without OpenLinkHub (test phase)
 `quartercore-core` is a small service that drives devices itself and passes

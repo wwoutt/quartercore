@@ -1,0 +1,23 @@
+# Changelog
+
+What changed in each release of Quartercore. Download a release from the
+[releases page](https://github.com/wwoutt/quartercore/releases).
+
+## 0.20.0 (2026-12-23)
+
+The first release. Everything up to here (device pages, temperature profiles,
+lighting, the native XENEON EDGE kiosk and layout editor, own HTML widgets and
+the widget store, quartercore-core) is in it, plus five new kiosk widgets:
+
+- **Fan curve**: the fan or pump curve of a temperature profile, with a dot at
+  the current temperature and the speed the curve gives there.
+- **AIO cooler**: liquid temperature (red from a temperature you choose), pump
+  speed and a graph of the last minutes. Finds the AIO by itself.
+- **Power supply rails**: power, voltage and current per rail; a voltage more
+  than 5 % off turns red.
+- **Energy costs**: energy and cost of today, this week and this month, added up
+  from the power supply while Quartercore runs.
+- **RGB effects**: one button per effect; a tap sets it on every device that has it.
+
+Also: the GPU load gauge shows a steadier value (average of 5 seconds, moves by
+3 points or more).
