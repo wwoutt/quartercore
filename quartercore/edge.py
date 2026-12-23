@@ -9,6 +9,7 @@
 # Modified by wwoutt, 2026-11-12: the GPU load gauge shows a running average (it jumped every second)
 #   and only moves for a change of GPU_LOAD_STEP points or more
 # Modified by wwoutt, 2026-12-23: widget 24, the live fan curve of a temperature profile
+# Modified by wwoutt, 2026-12-23: widget 25, AIO liquid temperature and pump
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -96,6 +97,8 @@ WIDGET_DEFAULTS = {
          "dataColor": "#38bdf8", "entities": "", "refreshSeconds": 5},
     24: {"name": "Fan Curve", "template": "xeneon-fan-curve", "headerText": "Fan Curve", "dataColor": "#38bdf8",
          "profile": "Normal", "curve": "fans"},
+    25: {"name": "AIO Cooler", "template": "xeneon-aio", "headerText": "AIO", "dataColor": "#38bdf8",
+         "deviceId": "", "warnAt": 40, "historyMinutes": 10, "unit": "°C"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -139,6 +142,7 @@ NEEDS = {
     "xeneon-device-temp": ["devices"], "xeneon-device-rpm": ["devices"], "xeneon-cooling-overview": ["devices"],
     "xeneon-memory": ["memory"], "xeneon-storage": ["storage", "storageTemp"],
     "xeneon-fan-curve": ["cpuTemp", "gpuTemp", "devices"],
+    "xeneon-aio": ["devices"],
 }
 # Temperature profile sensors (OpenLinkHub): CPU, GPU, liquid (AIO), CPU + GPU
 SENSOR_CPU, SENSOR_GPU, SENSOR_LIQUID, SENSOR_CPU_GPU = 0, 1, 2, 5
@@ -409,13 +413,40 @@ def storage_temperatures(data, settings):
     return rows
 
 
-def liquid_temperature(devices):
-    """The AIO liquid temperature: the first device channel with both a temperature and a speed."""
-    for device in (devices or {}).values():
+def find_aio(devices, serial=""):
+    """The AIO cooler: the first device channel with both a temperature (liquid) and a speed (pump),
+    on the chosen device or any. Returns (name, liquid °C, pump RPM) or None."""
+    for key, device in sorted((devices or {}).items()):
+        if serial and key != serial:
+            continue
         for _channel, s in sorted((device.get("Devices") or {}).items(), key=lambda kv: int(kv[0])):
             if s.get("TemperatureString") and s.get("Speed") and s.get("Temperature") is not None:
-                return float(s["Temperature"])
+                return s.get("Device") or "", float(s["Temperature"]), number(s.get("Speed"))
     return None
+
+
+def liquid_temperature(devices):
+    """The AIO liquid temperature, None without an AIO."""
+    aio = find_aio(devices)
+    return aio[1] if aio else None
+
+
+def aio_view(aio, history, settings):
+    """AIO widget: liquid temperature, pump speed, and the liquid temperature of the last minutes."""
+    if aio is None:
+        return {"available": False}
+    name, liquid, rpm = aio
+    unit = settings.get("unit") or "°C"
+    try:
+        warn = float(settings.get("warnAt") or 40)
+    except (TypeError, ValueError):
+        warn = 40.0
+    low, high = 20.0, max(warn + 5, 45.0)
+    return {"available": True, "name": name,
+            "liquid": "%.1f %s" % (to_unit(liquid, unit), unit),
+            "warning": liquid >= warn,
+            "pump": "%d RPM" % round(rpm) if rpm is not None else "–",
+            "history": [max(0.0, min(1.0, (t - low) / (high - low))) for t in history]}
 
 
 def profile_temperature(sensor_id, cpu, gpu, devices):
@@ -635,6 +666,7 @@ class Edge(QObject):
         self._system_info = getattr(sensors or sensors_module, "system_info", sensors_module.system_info)
         self._net_history = []
         self._power_history = []
+        self._aio_history = []
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -844,6 +876,8 @@ class Edge(QObject):
                 out[key] = system_view(raw.get("system"))
             elif t in HOME_ASSISTANT_TEMPLATES:
                 out[key] = self._home_assistant_view(s)
+            elif t == "xeneon-aio":
+                out[key] = aio_view(find_aio(raw.get("devices"), s.get("deviceId") or ""), self._aio_history, s)
             elif t == "xeneon-fan-curve":
                 profiles = raw.get("fanProfiles")
                 name = s.get("profile") or ""
@@ -883,6 +917,12 @@ class Edge(QObject):
                                                                                  int(s.get("count") or 5))
         if "xeneon-battery-status" in templates and self._ticks % 10 == 0:
             self._raw["otherBatteries"] = other_batteries()
+        if "xeneon-aio" in templates and self._ticks % 2 == 0:
+            s = next(i["settings"] for i in items if i["template"] == "xeneon-aio")
+            aio = find_aio(self._raw.get("devices"), s.get("deviceId") or "")
+            if aio is not None:
+                keep = max(1, int(s.get("historyMinutes") or 10)) * 30      # one sample every 2 s
+                self._aio_history = (self._aio_history + [aio[1]])[-keep:]
         if "xeneon-fan-curve" in templates and self._ticks % FAN_CURVE_REFRESH == 0:
             self._refresh_fan_curves({i["settings"].get("profile") or "" for i in items
                                       if i["template"] == "xeneon-fan-curve"})

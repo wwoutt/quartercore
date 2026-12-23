@@ -528,5 +528,10 @@
   "Curve": "Curve",
   "Temperature profiles need OpenLinkHub": "Temperatuurprofielen hebben OpenLinkHub nodig",
   "The profile %1 has no curve (linear or fixed speed)": "Het profiel %1 heeft geen curve (lineair of vaste snelheid)",
-  "Choose a temperature profile in the widget settings": "Kies een temperatuurprofiel in de instellingen van de widget"
+  "Choose a temperature profile in the widget settings": "Kies een temperatuurprofiel in de instellingen van de widget",
+  "AIO Cooler": "AIO-koeler",
+  "Device (empty: find it)": "Apparaat (leeg: zelf zoeken)",
+  "Warn from (°C)": "Waarschuwen vanaf (°C)",
+  "No AIO cooler found": "Geen AIO-koeler gevonden",
+  "liquid": "vloeistof"
 }

@@ -2,6 +2,7 @@
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-12-23: settings of widget 24 (fan curve)
+# Modified by wwoutt, 2026-12-23: settings of widget 25 (AIO)
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -264,6 +265,11 @@ FIELDS = {
         {"name": "profile", "label": N_("Temperature profile"), "kind": "fanProfile"},
         {"name": "curve", "label": N_("Curve"), "kind": "choice",
          "choices": [{"value": "fans", "name": N_("Fans")}, {"value": "pump", "name": N_("Pump")}]},
+    ],
+    "xeneon-aio": [
+        DATA_COLOR, HEADER, UNIT, dict(DEVICE, label=N_("Device (empty: find it)")),
+        {"name": "warnAt", "label": N_("Warn from (°C)"), "kind": "int", "min": 20, "max": 70},
+        {"name": "historyMinutes", "label": N_("Minutes in the graph"), "kind": "int", "min": 1, "max": 60},
     ],
 }
 

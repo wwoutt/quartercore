@@ -2,7 +2,7 @@
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-12: running average and step of the GPU load gauge
-# Modified by wwoutt, 2026-12-23: fan curve widget (24)
+# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25)
 #
 # Run: python3 -m unittest discover -s tests
 
@@ -29,9 +29,9 @@ from test_backend import wait  # noqa: E402
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-24, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 25)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 24)
+        # The 16 of OpenLinkHub and Quartercore's own 17-25, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 26)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 25)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -210,6 +210,22 @@ class FanCurveTest(unittest.TestCase):
         self.assertEqual(e.profile_temperature(e.SENSOR_CPU_GPU, 50, 60, devices), 60)
         self.assertEqual(e.profile_temperature(e.SENSOR_CPU_GPU, None, None, devices), None)
         self.assertIsNone(e.profile_temperature(10, 50, 60, devices))   # power supply: not read here
+
+
+class AioTest(unittest.TestCase):
+    devices = fake_openlinkhub.STATS_DEVICES
+
+    def test_finds_the_aio(self):
+        self.assertEqual(e.find_aio(self.devices), ("iCUE LINK TITAN 360", 26.5, 2400))
+        self.assertIsNone(e.find_aio(self.devices, "OTHER"))
+        self.assertIsNone(e.find_aio({}))
+
+    def test_view(self):
+        v = e.aio_view(("TITAN", 41.0, 2400), [20, 32.5, 45], {"warnAt": 40, "unit": "°C"})
+        self.assertEqual((v["liquid"], v["pump"], v["warning"]), ("41.0 °C", "2400 RPM", True))
+        self.assertEqual(v["history"], [0.0, 0.5, 1.0])
+        self.assertEqual(e.aio_view(("TITAN", 30.0, None), [], {"unit": "°F"})["liquid"], "86.0 °F")
+        self.assertFalse(e.aio_view(None, [], {})["available"])
 
 
 class RunningAverageTest(unittest.TestCase):
