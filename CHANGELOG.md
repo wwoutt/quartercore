@@ -3,6 +3,29 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.29.0 (2026-12-23)
+
+Five new kiosk widgets for the desk:
+
+- **Notepad**: a quick scratch pad on the screen, saved by itself a second after
+  typing (in `~/.config/Quartercore/notes.json`, one text per notepad).
+- **Clipboard history**: what you copied last; a tap puts an entry back on the
+  clipboard. Uses KDE's clipboard history (Klipper) when it's there. Mind that the
+  entries are visible on the screen, so also copied passwords unless your password
+  manager hides them from the history.
+- **Next appointment**: what comes next with a countdown, and the ones after it. From
+  an iCalendar link (`https://` or `webcal://`, such as the secret address of a
+  Google or Nextcloud calendar) or a Home Assistant calendar. Repeating
+  appointments, exceptions, moved occurrences and time zones are handled.
+- **Unread mail**: the number of unread messages and the newest senders and
+  subjects, over IMAP with TLS (port 993) or STARTTLS (143). The folder is opened
+  read-only, so nothing is marked read. Many providers need an app password.
+- **World clocks**: the time in other time zones (`Tokyo=Asia/Tokyo`), with the day
+  and the difference from here.
+
+The calendar link and the mail password are stored in the widget settings
+(`~/.config/Quartercore/xeneon-edge.json`), like the Home Assistant token.
+
 ## 0.28.0 (2026-12-23)
 
 Five new kiosk widgets, for games and for getting things done:

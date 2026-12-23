@@ -139,6 +139,10 @@ not audited by an independent developer.
   - **Deals and desk tools** (0.28): Steam **wishlist deals**, your game
     **controllers** with battery, a **task list** (own or Home Assistant), a
     **Pomodoro** timer and a **stopwatch with timers**.
+  - **Desk tools** (0.29): a **notepad**, **clipboard history** (KDE), your
+    **next appointment** (iCal link or Home Assistant), **unread mail** (IMAP)
+    and **world clocks**. The clipboard widget shows what you copy on the
+    screen, so mind passwords.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
