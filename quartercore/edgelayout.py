@@ -6,6 +6,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widget 26 (power supply rails)
 # Modified by wwoutt, 2026-12-23: settings of widget 27 (energy costs)
 # Modified by wwoutt, 2026-12-23: settings of widget 28 (RGB effects)
+# Modified by wwoutt, 2026-12-23: settings of widgets 29-33
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -268,6 +269,16 @@ FIELDS = {
         {"name": "profile", "label": N_("Temperature profile"), "kind": "fanProfile"},
         {"name": "curve", "label": N_("Curve"), "kind": "choice",
          "choices": [{"value": "fans", "name": N_("Fans")}, {"value": "pump", "name": N_("Pump")}]},
+    ],
+    "xeneon-rgb-brightness": [DATA_COLOR, HEADER],
+    "xeneon-headset": [DATA_COLOR, HEADER, dict(DEVICE, kind="profileDevice", label=N_("Device (empty: find it)"))],
+    "xeneon-microphone": [DATA_COLOR, HEADER],
+    "xeneon-battery-alert": [
+        DATA_COLOR, HEADER, {"name": "limit", "label": N_("Warn at (%)"), "kind": "int", "min": 1, "max": 99}],
+    "xeneon-quiet-mode": [
+        DATA_COLOR, HEADER,
+        {"name": "quietProfile", "label": N_("Quiet profile"), "kind": "fanProfile"},
+        {"name": "normalProfile", "label": N_("Normal profile"), "kind": "fanProfile"},
     ],
     "xeneon-rgb-effects": [
         DATA_COLOR, HEADER,

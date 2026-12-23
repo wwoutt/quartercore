@@ -13,6 +13,8 @@
 # Modified by wwoutt, 2026-12-23: widget 26, power supply rails
 # Modified by wwoutt, 2026-12-23: widget 27, energy costs (energy.py)
 # Modified by wwoutt, 2026-12-23: widget 28, RGB effects for all devices at once
+# Modified by wwoutt, 2026-12-23: widgets 29-33 (views in widgetviews.py): RGB brightness, headset,
+#   microphone, battery alert, quiet mode
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -32,6 +34,7 @@ from PySide6.QtNetwork import QNetworkRequest
 
 from .batteries import other_batteries
 from .energy import EnergyMeter
+from . import widgetviews as views
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -109,6 +112,15 @@ WIDGET_DEFAULTS = {
          "deviceId": "", "pricePerKwh": 0.30, "currency": "€"},
     28: {"name": "RGB Effects", "template": "xeneon-rgb-effects", "headerText": "Lighting", "dataColor": "#38bdf8",
          "effects": ""},
+    29: {"name": "RGB Brightness", "template": "xeneon-rgb-brightness", "headerText": "Brightness",
+         "dataColor": "#38bdf8"},
+    30: {"name": "Headset", "template": "xeneon-headset", "headerText": "Headset", "dataColor": "#38bdf8",
+         "deviceId": ""},
+    31: {"name": "Microphone", "template": "xeneon-microphone", "headerText": "Microphone", "dataColor": "#38bdf8"},
+    32: {"name": "Battery Alert", "template": "xeneon-battery-alert", "headerText": "Batteries", "dataColor": "#4ade80",
+         "limit": 20},
+    33: {"name": "Quiet Mode", "template": "xeneon-quiet-mode", "headerText": "Fans", "dataColor": "#38bdf8",
+         "quietProfile": "Quiet", "normalProfile": "Normal"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -153,7 +165,10 @@ NEEDS = {
     "xeneon-memory": ["memory"], "xeneon-storage": ["storage", "storageTemp"],
     "xeneon-fan-curve": ["cpuTemp", "gpuTemp", "devices"],
     "xeneon-aio": ["devices"],
+    "xeneon-battery-alert": ["systray"],
 }
+# Widgets that need the full device data of OpenLinkHub (/api/devices/<serial>)
+FULL_DEVICE_TEMPLATES = {"xeneon-rgb-effects", "xeneon-rgb-brightness", "xeneon-headset", "xeneon-quiet-mode"}
 # Temperature profile sensors (OpenLinkHub): CPU, GPU, liquid (AIO), CPU + GPU
 SENSOR_CPU, SENSOR_GPU, SENSOR_LIQUID, SENSOR_CPU_GPU = 0, 1, 2, 5
 FAN_CURVE_REFRESH = 10   # seconds between reloading the profile curves
@@ -770,6 +785,9 @@ class Edge(QObject):
         self._aio_history = []
         self.energy = energy or EnergyMeter()
         self._rgb_chosen = ""
+        self._brightness_chosen = None
+        self._brightness_at = 0.0
+        self._microphone = None
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -979,12 +997,22 @@ class Edge(QObject):
                 out[key] = system_view(raw.get("system"))
             elif t in HOME_ASSISTANT_TEMPLATES:
                 out[key] = self._home_assistant_view(s)
+            elif t in FULL_DEVICE_TEMPLATES and "fullDevices" not in raw:
+                # Not read yet: say nothing while OpenLinkHub may still be connecting
+                out[key] = {"available": False, "reason": "noOpenLinkHub" if self._ticks > 10 else "loading"}
             elif t == "xeneon-rgb-effects":
-                if "rgbDevices" in raw:
-                    out[key] = rgb_effects_view(raw["rgbDevices"], s, self._rgb_chosen)
-                else:
-                    # Not read yet: say nothing while OpenLinkHub may still be connecting
-                    out[key] = {"available": False, "reason": "noOpenLinkHub" if self._ticks > 10 else "loading"}
+                out[key] = rgb_effects_view(raw["rgbDevices"], s, self._rgb_chosen)
+            elif t == "xeneon-rgb-brightness":
+                out[key] = views.brightness_view(raw["fullDevices"], self._brightness_chosen)
+            elif t == "xeneon-headset":
+                out[key] = views.headset_widget_view(raw["fullDevices"], s)
+            elif t == "xeneon-quiet-mode":
+                out[key] = views.quiet_view(raw["fullDevices"], s)
+            elif t == "xeneon-microphone":
+                out[key] = views.microphone_view(raw.get("microphone"))
+            elif t == "xeneon-battery-alert":
+                others, _denied = raw.get("otherBatteries") or ({}, False)
+                out[key] = views.battery_alert_view(battery_rows(raw.get("systray"), {}, others), s)
             elif t == "xeneon-energy":
                 out[key] = energy_view(raw.get("power") is not None, self.energy.totals(), s)
             elif t == "xeneon-psu-rails":
@@ -1030,10 +1058,14 @@ class Edge(QObject):
                     s = item["settings"]
                     self._raw["processes:" + item["key"]] = self._processes.read(s.get("sortBy") or "cpu",
                                                                                  int(s.get("count") or 5))
-        if "xeneon-battery-status" in templates and self._ticks % 10 == 0:
+        if templates & {"xeneon-battery-status", "xeneon-battery-alert"} and self._ticks % 10 == 0:
             self._raw["otherBatteries"] = other_batteries()
-        if "xeneon-rgb-effects" in templates and (self._ticks % RGB_REFRESH == 0 or "rgbDevices" not in self._raw):
+        if templates & FULL_DEVICE_TEMPLATES and (self._ticks % RGB_REFRESH == 0 or "fullDevices" not in self._raw):
             self._refresh_rgb()
+        if "xeneon-microphone" in templates and self._ticks % 2 == 0:
+            if self._microphone is None:
+                self._microphone = views.Microphone()
+            self._raw["microphone"] = self._microphone.read()
         if "xeneon-aio" in templates and self._ticks % 2 == 0:
             s = next(i["settings"] for i in items if i["template"] == "xeneon-aio")
             aio = find_aio(self._raw.get("devices"), s.get("deviceId") or "")
@@ -1052,30 +1084,38 @@ class Edge(QObject):
                 self._ha_at = time.time()
                 self.home_assistant.refresh()
 
+    def _set_full_devices(self, devices):
+        """Full device data, and the RGB effects derived from it; None without OpenLinkHub."""
+        self._raw["fullDevices"] = devices
+        if time.time() - self._brightness_at > 5:
+            self._brightness_chosen = None      # the devices show the real value again
+        self._raw["rgbDevices"] = None if devices is None else {
+            s: r for s, r in ((s, rgb_device(d)) for s, d in devices.items()) if r is not None}
+
     def _refresh_rgb(self):
-        """The effects of every device OpenLinkHub knows."""
+        """The full data of every device OpenLinkHub knows (effects, brightness, headset, fans)."""
         serials = [d["serial"] for d in self.backend.devices]
         if not self.backend.connected:
-            if "rgbDevices" in self._raw:
-                self._raw["rgbDevices"] = None
+            if "fullDevices" in self._raw:
+                self._set_full_devices(None)
             return
-        if not serials and "rgbDevices" not in self._raw:
+        if not serials and "fullDevices" not in self._raw:
             return      # the device list comes a moment after connecting
         found = {}
         waiting = set(serials)
 
         def one(serial):
             def done(ok, data, error):
-                device = rgb_device((data or {}).get("device") or {}) if ok else None
-                if device is not None:
+                device = (data or {}).get("device") if ok else None
+                if isinstance(device, dict):
                     found[serial] = device
                 waiting.discard(serial)
                 if not waiting:
-                    self._raw["rgbDevices"] = found
+                    self._set_full_devices(found)
                     self._rebuild()
             return done
         if not serials:
-            self._raw["rgbDevices"] = {}
+            self._set_full_devices({})
         for serial in serials:
             self.api.get("/api/devices/" + serial, one(serial))
 
@@ -1094,6 +1134,58 @@ class Edge(QObject):
                               lambda ok, data, error: ok or self.backend.notify.emit(
                                   str((data or {}).get("message") or error), False))
         self._rebuild()
+
+    def _report(self, ok, data, error):
+        if not ok:
+            self.backend.notify.emit(str((data or {}).get("message") or error), False)
+
+    def _refresh_soon(self):
+        """Reads the devices again shortly after a change from the kiosk."""
+        QTimer.singleShot(800, self._refresh_rgb)
+
+    @Slot(int)
+    def setAllBrightness(self, value):
+        """The brightness slider: every device with a brightness."""
+        value = max(0, min(100, int(value)))
+        self._brightness_chosen = value
+        self._brightness_at = time.time()
+        for serial in views.brightness_devices(self._raw.get("fullDevices")):
+            self.api.post("/api/brightness/gradual", {"deviceId": serial, "brightness": value}, self._report)
+        self._rebuild()
+
+    @Slot(str, bool)
+    def setHeadsetSidetone(self, serial, on):
+        self.api.post("/api/headset/sidetone", {"deviceId": serial, "sideTone": 1 if on else 0}, self._report)
+        self._refresh_soon()
+
+    @Slot(str, int)
+    def setHeadsetSidetoneValue(self, serial, value):
+        self.api.post("/api/headset/sidetoneValue", {"deviceId": serial, "sideToneValue": int(value)}, self._report)
+        self._refresh_soon()
+
+    @Slot(str, str)
+    def setHeadsetProfile(self, serial, name):
+        self.api.post("/api/userProfile/change", {"deviceId": serial, "userProfileName": name}, self._report)
+        self._refresh_soon()
+
+    @Slot()
+    def toggleMicrophone(self):
+        if self._microphone is not None:
+            self._microphone.toggle()
+            self._raw["microphone"] = self._microphone.read()
+            self._rebuild()
+
+    @Slot()
+    def toggleQuietMode(self):
+        """All fans and pumps to the quiet profile, or back to the normal one."""
+        item = next((i for i in self._all() if i["template"] == "xeneon-quiet-mode"), None)
+        view = views.quiet_view(self._raw.get("fullDevices"), item["settings"] if item else {})
+        if not view.get("available"):
+            return
+        target = view["normalProfile"] if view["quiet"] else view["quietProfile"]
+        for serial in views.speed_hubs(self._raw.get("fullDevices")):
+            self.backend.setHubSpeedProfile(serial, target)
+        self._refresh_soon()
 
     def _refresh_fan_curves(self, names):
         """Temperature profiles and the curves of the chosen ones, from OpenLinkHub."""

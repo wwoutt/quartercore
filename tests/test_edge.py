@@ -2,7 +2,7 @@
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-12: running average and step of the GPU load gauge
-# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25), power supply rails (26), energy costs (27), RGB effects (28)
+# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25), power supply rails (26), energy costs (27), RGB effects (28), widgets 29-33
 #
 # Run: python3 -m unittest discover -s tests
 
@@ -35,9 +35,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-28, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 29)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 28)
+        # The 16 of OpenLinkHub and Quartercore's own 17-33, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 34)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 33)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -490,6 +490,35 @@ class EdgeTest(unittest.TestCase):
         hub = lambda: [r for r in self.state.requests if r[1] == "/api/color" and r[2].get("deviceId") == "HUB1"]
         self.assertTrue(wait(lambda: len(hub()) == 2))                 # both RGB channels, not the probe
         self.assertEqual({r[2]["profile"] for r in hub()}, {"rainbow"})
+
+    def test_device_widgets_29_to_33(self):
+        self.start(1)
+        self.backend.refresh()
+        self.backend.refreshDevices()
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11 and self.backend.devices and self.backend.connected))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget_id in (29, 30, 32, 33):
+            self.editor.add(widget_id)
+        self.editor.save()
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: self.data(29).get("available") and self.data(30).get("available")
+                             and self.data(33).get("available") and "low" in self.data(32)))
+        self.assertEqual(self.data(30)["serial"], "HS1")
+        self.assertFalse(self.data(33)["quiet"])
+        # Brightness: every device with a brightness slider, not the XENEON EDGE screen
+        self.edge.setAllBrightness(40)
+        self.assertEqual(self.data(29)["value"], 40)
+        sent = lambda: {r[2]["deviceId"] for r in self.state.requests if r[1] == "/api/brightness/gradual"}
+        self.assertTrue(wait(lambda: {"HUB1", "HS1"} <= sent()))
+        self.assertNotIn("EDGE1", sent())
+        # Sidetone and quiet mode
+        self.edge.setHeadsetSidetone("HS1", True)
+        self.assertTrue(wait(lambda: self.state.headset["DeviceProfile"]["SideTone"] == 1))
+        self.edge.toggleQuietMode()
+        speeds = lambda: [r[2] for r in self.state.requests if r[1] == "/api/speed" and r[2]["deviceId"] == "HUB1"]
+        self.assertTrue(wait(lambda: len(speeds()) == 2))
+        self.assertEqual({r["profile"] for r in speeds()}, {"Quiet"})
 
     def test_second_set(self):
         self.start(2)
