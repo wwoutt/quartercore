@@ -3,6 +3,21 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.23.0 (2026-12-23)
+
+Five new kiosk widgets about the computer itself; none of them needs OpenLinkHub:
+
+- **CPU power**: the watts of the processor (RAPL, Intel and AMD), its parts and
+  a graph. Linux lets only root read these counters; `tools/allow-cpu-power.sh`
+  allows it once, if you accept the small risk the README explains.
+- **Disk health**: SMART of every drive through UDisks2, without root: healthy,
+  watch (reallocated sectors, media errors, worn out) or failing, with
+  temperature, hours and wear.
+- **Disk activity**: reading and writing per disk, live.
+- **Swap**: how much swap is used, and how well zram compresses.
+- **Services**: the systemd services you choose (system or user), green when
+  they run, red when they failed or stopped.
+
 ## 0.22.0 (2026-12-23)
 
 Five new kiosk widgets for cooling and the processor:

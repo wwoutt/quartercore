@@ -120,6 +120,9 @@ not audited by an independent developer.
   - **Cooling and processor widgets** (0.22): a **fan grid** with a tile per
     fan, all **temperature sensors** in a row, the **firmware** of every
     device, and a bar per **CPU core** for its load or its **clock speed**.
+  - **System widgets** (0.23): **CPU power** (RAPL), **disk health** (SMART
+    through UDisks2, no root), **disk activity**, **swap and zram**, and the
+    state of the **systemd services** you choose.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
@@ -183,6 +186,13 @@ No root is needed. `install.sh` tells you what is missing. To update, download
 the new release and run `./install.sh` again; your settings and layout stay.
 Or run it from the source folder: `python3 -m quartercore [--url http://host:port]`.
 What changed per version: [CHANGELOG.md](CHANGELOG.md).
+
+**CPU Power widget.** Linux lets only root read the CPU energy counters (RAPL),
+because a program could use them to guess secrets of other programs (Platypus,
+CVE-2020-8694). On a computer only you use, that risk is small; if you accept
+it, allow reading once with `sudo ./tools/allow-cpu-power.sh` (undo:
+`sudo ./tools/allow-cpu-power.sh --remove`). Without it the widget says so;
+everything else works.
 
 ## quartercore-core: devices without OpenLinkHub (test phase)
 `quartercore-core` is a small service that drives devices itself and passes
