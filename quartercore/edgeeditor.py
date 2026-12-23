@@ -1,6 +1,7 @@
 # XENEON EDGE layout editor: the saved layout, editing it, and widget settings
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-12-23: temperature profiles as a choice (fan curve widget)
 # Modified by wwoutt, 2026-11-12: other devices' batteries (batteries.py) in the battery choice
 #
 # Owns ~/.config/Quartercore/xeneon-edge.json (see edgelayout.py) and gives the
@@ -36,7 +37,7 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 13: N_("Cooling Overview"), 14: N_("Profile Shortcuts"), 15: N_("Memory Usage"),
                 16: N_("Storage Overview"), 17: N_("Network"), 18: N_("Power"), 19: N_("GPU Details"),
                 20: N_("Home Assistant"), 21: N_("Top Processes"), 22: N_("System Info"),
-                23: N_("Home Assistant Buttons")}
+                23: N_("Home Assistant Buttons"), 24: N_("Fan Curve")}
 WATCH_INTERVAL_MS = 3000
 
 
@@ -86,6 +87,7 @@ class EdgeEditor(QObject):
         self._selected = ""
         self._stats = {}
         self._battery = {}
+        self._fan_profiles = []
         self._mtime = None
         self._choices_version = 0
         self.watch_timer = QTimer(self, interval=WATCH_INTERVAL_MS, timeout=self._watch)
@@ -368,8 +370,14 @@ class EdgeEditor(QObject):
         def tray(ok, data, error):
             self._battery = ((data or {}).get("data") or {}).get("battery") or {} if ok else {}
             self._choices_arrived()
+        def temperatures(ok, data, error):
+            profiles = (data or {}).get("data") if ok else None
+            self._fan_profiles = sorted(k for k, v in profiles.items() if not v.get("Hidden")) \
+                if isinstance(profiles, dict) else []
+            self._choices_arrived()
         self.backend.api.get("/api/stats/devices", stats)
         self.backend.api.get("/api/systray", tray)
+        self.backend.api.get("/api/temperatures/", temperatures)
 
     @Slot(str, str, result="QVariantList")
     def choices(self, kind, device=""):
@@ -398,6 +406,8 @@ class EdgeEditor(QObject):
         if kind == "psuDevice":
             return [{"value": "", "name": self.tr("The first power supply")}] + [
                 {"value": d["serial"], "name": d["product"]} for d in self.backend.devices if d.get("page") == "psu"]
+        if kind == "fanProfile":
+            return [{"value": name, "name": name} for name in self._fan_profiles]
         if kind == "storageSensor":
             return [{"value": "", "name": self.tr("Don't show")}, {"value": "*", "name": self.tr("All drives")}] + [
                 {"value": t["Key"], "name": "%s (%s)" % (t["Model"], t["Key"])} for t in sensors.storage_temperatures()]

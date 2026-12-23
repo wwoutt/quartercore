@@ -1,6 +1,7 @@
 # XENEON EDGE layout and widget settings, stored by Quartercore itself
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-12-23: settings of widget 24 (fan curve)
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -258,6 +259,12 @@ FIELDS = {
         {"name": "count", "label": N_("Number of processes"), "kind": "int", "min": 1, "max": 15},
     ],
     "xeneon-system": [DATA_COLOR, HEADER],
+    "xeneon-fan-curve": [
+        DATA_COLOR, HEADER,
+        {"name": "profile", "label": N_("Temperature profile"), "kind": "fanProfile"},
+        {"name": "curve", "label": N_("Curve"), "kind": "choice",
+         "choices": [{"value": "fans", "name": N_("Fans")}, {"value": "pump", "name": N_("Pump")}]},
+    ],
 }
 
 

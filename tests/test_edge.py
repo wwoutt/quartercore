@@ -2,6 +2,7 @@
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-12: running average and step of the GPU load gauge
+# Modified by wwoutt, 2026-12-23: fan curve widget (24)
 #
 # Run: python3 -m unittest discover -s tests
 
@@ -28,9 +29,9 @@ from test_backend import wait  # noqa: E402
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-23, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 24)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 23)
+        # The 16 of OpenLinkHub and Quartercore's own 17-24, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 25)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 24)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -167,6 +168,48 @@ class WidgetDataTest(unittest.TestCase):
         sunday_first = e.calendar_days(2026, 11, True, datetime(2026, 11, 10))
         self.assertEqual((sunday_first[0]["day"], sunday_first[0]["muted"]), (1, False))
         self.assertTrue(e.calendar_days(2027, 1, False, datetime(2026, 11, 10))[0]["muted"])
+
+
+class FanCurveTest(unittest.TestCase):
+    profiles = fake_openlinkhub.initial_profiles()
+    graph = {"0": {"sensor": 0, "points": fake_openlinkhub.PUMP_CURVE},
+             "1": {"sensor": 0, "points": fake_openlinkhub.CPU_CURVE}}
+
+    def test_speed_between_points(self):
+        points = fake_openlinkhub.CPU_CURVE   # 0:30, 50:40, 80:80, 200:100
+        self.assertEqual(e.curve_speed(points, 65), 60)
+        self.assertEqual(e.curve_speed(points, -5), 30)
+        self.assertEqual(e.curve_speed(points, 250), 100)
+        self.assertIsNone(e.curve_speed(points, None))
+
+    def test_view_with_dot(self):
+        v = e.fan_curve_view(self.profiles["Normal"], self.graph, 65, {"profile": "Normal", "curve": "fans"})
+        self.assertTrue(v["available"])
+        self.assertEqual((v["speed"], v["temperature"], v["top"]), ("60 %", "65 °C", 100))
+        self.assertAlmostEqual(v["dot"]["x"], 0.65)
+        self.assertAlmostEqual(v["dot"]["y"], 0.6)
+        # The curve stops at the right edge (100 °C), with the speed there
+        self.assertEqual(v["points"][-1]["x"], 1.0)
+        self.assertAlmostEqual(v["points"][-1]["y"], (80 + 20 * 20 / 120) / 100)
+
+    def test_liquid_profile_scale_and_pump(self):
+        v = e.fan_curve_view(self.profiles["Liquid"], self.graph, 35, {"profile": "Liquid", "curve": "pump"})
+        self.assertEqual((v["top"], v["curve"]), (60, "pump"))
+        self.assertEqual(v["speed"], "65 %")    # 0:60 .. 70:70
+
+    def test_without_temperature_or_curve(self):
+        v = e.fan_curve_view(self.profiles["Normal"], self.graph, None, {"profile": "Normal"})
+        self.assertIsNone(v["dot"])
+        self.assertEqual(v["speed"], "–")
+        self.assertEqual(e.fan_curve_view(self.profiles["Fixed"], {}, 40, {"profile": "Fixed"})["reason"], "noCurve")
+        self.assertEqual(e.fan_curve_view(None, None, 40, {})["reason"], "noProfile")
+
+    def test_profile_temperature(self):
+        devices = fake_openlinkhub.STATS_DEVICES
+        self.assertEqual(e.profile_temperature(e.SENSOR_LIQUID, 50, 60, devices), 26.5)
+        self.assertEqual(e.profile_temperature(e.SENSOR_CPU_GPU, 50, 60, devices), 60)
+        self.assertEqual(e.profile_temperature(e.SENSOR_CPU_GPU, None, None, devices), None)
+        self.assertIsNone(e.profile_temperature(10, 50, 60, devices))   # power supply: not read here
 
 
 class RunningAverageTest(unittest.TestCase):
@@ -309,6 +352,21 @@ class EdgeTest(unittest.TestCase):
         # CPU and GPU are read by Quartercore itself now
         self.assertNotIn("/api/cpuTemp/clean", self.state.gets)
         self.assertNotIn("/api/stats/memory", self.state.gets)
+
+    def test_fan_curve_widget(self):
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        self.editor.setHidden("widget:9", True)
+        self.editor.add(24)
+        self.editor.save()
+        self.assertTrue(wait(lambda: "widget:24" in {i["key"] for i in self.edge.items}))
+        self.edge.setActive(True)
+        # Normal follows the CPU (41 °C): 0:30 .. 50:40 gives 38 %
+        self.assertTrue(wait(lambda: self.data(24).get("speed") == "38 %"))
+        self.assertEqual(self.data(24)["temperature"], "41 °C")
+        self.editor.refreshChoices()
+        self.assertTrue(wait(lambda: "Normal" in [c["value"] for c in self.editor.choices("fanProfile", "")]))
+        self.assertNotIn("aioCriticalTemperature", [c["value"] for c in self.editor.choices("fanProfile", "")])
 
     def test_second_set(self):
         self.start(2)

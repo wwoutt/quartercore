@@ -8,6 +8,7 @@
 # Modified by wwoutt, 2026-11-12: batteries of other devices (Razer, Bluetooth, ...) in the battery widget
 # Modified by wwoutt, 2026-11-12: the GPU load gauge shows a running average (it jumped every second)
 #   and only moves for a change of GPU_LOAD_STEP points or more
+# Modified by wwoutt, 2026-12-23: widget 24, the live fan curve of a temperature profile
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -93,6 +94,8 @@ WIDGET_DEFAULTS = {
     22: {"name": "System Info", "template": "xeneon-system", "headerText": "System", "dataColor": "#38bdf8"},
     23: {"name": "Home Assistant Buttons", "template": "xeneon-ha-buttons", "headerText": "",
          "dataColor": "#38bdf8", "entities": "", "refreshSeconds": 5},
+    24: {"name": "Fan Curve", "template": "xeneon-fan-curve", "headerText": "Fan Curve", "dataColor": "#38bdf8",
+         "profile": "Normal", "curve": "fans"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -135,7 +138,11 @@ NEEDS = {
     "xeneon-gpu-load": ["gpuLoad"], "xeneon-battery-status": ["systray"], "xeneon-media-player": ["media"],
     "xeneon-device-temp": ["devices"], "xeneon-device-rpm": ["devices"], "xeneon-cooling-overview": ["devices"],
     "xeneon-memory": ["memory"], "xeneon-storage": ["storage", "storageTemp"],
+    "xeneon-fan-curve": ["cpuTemp", "gpuTemp", "devices"],
 }
+# Temperature profile sensors (OpenLinkHub): CPU, GPU, liquid (AIO), CPU + GPU
+SENSOR_CPU, SENSOR_GPU, SENSOR_LIQUID, SENSOR_CPU_GPU = 0, 1, 2, 5
+FAN_CURVE_REFRESH = 10   # seconds between reloading the profile curves
 MEDIA_ACTIONS = {"previous", "stop", "play", "next", "volumeDown", "volumeUp", "mute"}
 
 
@@ -400,6 +407,68 @@ def storage_temperatures(data, settings):
         rows.append({"name": "%s / %s" % (s.get("Model"), s.get("Key")),
                      "value": "%.1f %s" % (to_unit(value, settings.get("unit")), settings.get("unit"))})
     return rows
+
+
+def liquid_temperature(devices):
+    """The AIO liquid temperature: the first device channel with both a temperature and a speed."""
+    for device in (devices or {}).values():
+        for _channel, s in sorted((device.get("Devices") or {}).items(), key=lambda kv: int(kv[0])):
+            if s.get("TemperatureString") and s.get("Speed") and s.get("Temperature") is not None:
+                return float(s["Temperature"])
+    return None
+
+
+def profile_temperature(sensor_id, cpu, gpu, devices):
+    """The temperature a profile follows, None when Quartercore can't read that sensor."""
+    if sensor_id == SENSOR_CPU:
+        return cpu
+    if sensor_id == SENSOR_GPU:
+        return gpu
+    if sensor_id == SENSOR_LIQUID:
+        return liquid_temperature(devices)
+    if sensor_id == SENSOR_CPU_GPU:
+        known = [t for t in (cpu, gpu) if t is not None]
+        return max(known) if known else None
+    return None
+
+
+def curve_speed(points, temperature):
+    """The speed (%) a curve gives at a temperature, straight between the points."""
+    if not points or temperature is None:
+        return None
+    if temperature <= points[0]["x"]:
+        return float(points[0]["y"])
+    for a, b in zip(points, points[1:]):
+        if temperature <= b["x"]:
+            if b["x"] == a["x"]:
+                return float(b["y"])
+            return a["y"] + (b["y"] - a["y"]) * (temperature - a["x"]) / (b["x"] - a["x"])
+    return float(points[-1]["y"])
+
+
+def fan_curve_view(profile, graph, temperature, settings):
+    """Fan curve widget: the curve scaled to 0..1, and a dot at the current temperature.
+    profile: the profile from /api/temperatures/ (None when unknown), graph: its curves."""
+    if profile is None:
+        return {"available": False, "reason": "noProfile"}
+    curve = "pump" if settings.get("curve") == "pump" else "fans"
+    points = sorted((graph or {}).get("0" if curve == "pump" else "1", {}).get("points") or [],
+                    key=lambda p: p["x"])
+    if len(points) < 2:
+        return {"available": False, "reason": "noCurve", "profile": settings.get("profile") or ""}
+    sensor_id = profile.get("sensor", SENSOR_CPU)
+    top = 60 if sensor_id == SENSOR_LIQUID else 100
+    shown = [p for p in points if p["x"] < top] + [{"x": top, "y": curve_speed(points, top)}]
+    speed = curve_speed(points, temperature)
+    dot = None
+    if temperature is not None:
+        dot = {"x": max(0.0, min(1.0, temperature / top)), "y": speed / 100}
+    return {"available": True, "profile": settings.get("profile") or "", "sensor": profile.get("sensorString") or "",
+            "curve": curve, "top": top,
+            "points": [{"x": p["x"] / top, "y": max(0.0, min(1.0, p["y"] / 100))} for p in shown],
+            "dot": dot,
+            "temperature": "%.0f °C" % temperature if temperature is not None else "–",
+            "speed": "%.0f %%" % speed if speed is not None else "–"}
 
 
 def running_average(values, value, size=GPU_LOAD_AVERAGE):
@@ -775,6 +844,17 @@ class Edge(QObject):
                 out[key] = system_view(raw.get("system"))
             elif t in HOME_ASSISTANT_TEMPLATES:
                 out[key] = self._home_assistant_view(s)
+            elif t == "xeneon-fan-curve":
+                profiles = raw.get("fanProfiles")
+                name = s.get("profile") or ""
+                profile = (profiles or {}).get(name)
+                temperature = profile_temperature(
+                    (profile or {}).get("sensor"), number(raw.get("cpuTemp")), number(raw.get("gpuTemp")),
+                    raw.get("devices")) if profile else None
+                view = fan_curve_view(profile, raw.get("fanGraph:" + name), temperature, s)
+                if profiles is None:
+                    view["reason"] = "noOpenLinkHub"
+                out[key] = view
         self._data = out
         self.dataChanged.emit()
 
@@ -803,6 +883,9 @@ class Edge(QObject):
                                                                                  int(s.get("count") or 5))
         if "xeneon-battery-status" in templates and self._ticks % 10 == 0:
             self._raw["otherBatteries"] = other_batteries()
+        if "xeneon-fan-curve" in templates and self._ticks % FAN_CURVE_REFRESH == 0:
+            self._refresh_fan_curves({i["settings"].get("profile") or "" for i in items
+                                      if i["template"] == "xeneon-fan-curve"})
         if "xeneon-system" in templates and self._ticks % 5 == 0:
             self._raw["system"] = self._system_info()
         if templates & HOME_ASSISTANT_TEMPLATES and self.home_assistant is not None:
@@ -811,6 +894,25 @@ class Edge(QObject):
             if time.time() - self._ha_at >= every:
                 self._ha_at = time.time()
                 self.home_assistant.refresh()
+
+    def _refresh_fan_curves(self, names):
+        """Temperature profiles and the curves of the chosen ones, from OpenLinkHub."""
+        def listed(ok, data, error):
+            profiles = (data or {}).get("data") if ok else None
+            self._raw["fanProfiles"] = {k: v for k, v in profiles.items() if not v.get("Hidden")} \
+                if isinstance(profiles, dict) else None
+            self._rebuild()
+        self.api.get("/api/temperatures/", listed)
+        for name in names:
+            if name:
+                self.api.get("/api/temperatures/graph/" + name, self._fan_graph_done(name))
+
+    def _fan_graph_done(self, name):
+        def done(ok, data, error):
+            graph = (data or {}).get("data") if ok else None
+            self._raw["fanGraph:" + name] = graph if isinstance(graph, dict) else None
+            self._rebuild()
+        return done
 
     def _power_done(self, settings):
         def done(ok, data, error):
