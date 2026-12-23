@@ -45,7 +45,8 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 46: N_("Board Temperatures"), 47: N_("Voltages"), 48: N_("System Log Errors"), 49: N_("Logins"),
                 50: N_("Kernel and Drivers"), 51: N_("FPS"), 52: N_("Frame Times"), 53: N_("Steam"),
                 54: N_("Steam Launcher"), 55: N_("Steam Friends"), 56: N_("Power Profile"), 57: N_("Game Mode"),
-                58: N_("Recording")}
+                58: N_("Recording"), 59: N_("Ping"), 60: N_("Discord"), 61: N_("Twitch"),
+                62: N_("Achievements"), 63: N_("Release Countdown")}
 WATCH_INTERVAL_MS = 3000
 
 

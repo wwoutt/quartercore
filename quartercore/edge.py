@@ -24,6 +24,8 @@
 #   frame times, Steam
 # Modified by wwoutt, 2026-12-23: widgets 54-58 (playwidgets.py): Steam launcher, Steam friends, power profile,
 #   game mode, recording
+# Modified by wwoutt, 2026-12-23: widgets 59-63 (onlinewidgets.py): ping, Discord voice, Twitch,
+#   achievements, release countdown
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -35,6 +37,7 @@
 import copy
 import json
 import os
+import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -50,6 +53,7 @@ from . import systemwidgets as system
 from . import hostwidgets as host
 from . import gamewidgets as game
 from . import playwidgets as play
+from . import onlinewidgets as online
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -176,6 +180,16 @@ WIDGET_DEFAULTS = {
          "fanProfile": "", "normalProfile": "Normal"},
     58: {"name": "Recording", "template": "xeneon-recorder", "headerText": "Recording", "dataColor": "#f87171",
          "obsUrl": "ws://127.0.0.1:4455", "obsPassword": ""},
+    59: {"name": "Ping", "template": "xeneon-ping", "headerText": "Ping", "dataColor": "#22d3ee",
+         "host": "1.1.1.1", "port": 0},
+    60: {"name": "Discord", "template": "xeneon-discord", "headerText": "Discord", "dataColor": "#818cf8",
+         "clientId": "", "clientSecret": ""},
+    61: {"name": "Twitch", "template": "xeneon-twitch", "headerText": "Twitch", "dataColor": "#a855f7",
+         "clientId": "", "clientSecret": "", "channels": ""},
+    62: {"name": "Achievements", "template": "xeneon-achievements", "headerText": "Achievements",
+         "dataColor": "#facc15", "apiKey": "", "steamId": ""},
+    63: {"name": "Release Countdown", "template": "xeneon-release", "headerText": "Release",
+         "dataColor": "#fb923c", "appId": "", "gameName": "", "releaseDate": ""},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -865,6 +879,11 @@ class Edge(QObject):
         self._dnd = None
         self._game_mode = None
         self._obs = None
+        self._pings = {}
+        self._discord = online.Discord()
+        self._twitch = online.Twitch()
+        self._achievements = online.Achievements()
+        self._steam_store = online.SteamRelease()
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -1144,6 +1163,16 @@ class Edge(QObject):
                 out[key] = play.recorder_view(bool(obs and obs.ready), obs.error if obs else "",
                                               bool(obs and obs.recording), bool(obs and obs.replay),
                                               bool(raw.get("gsr")))
+            elif t == "xeneon-ping":
+                out[key] = online.ping_view(raw.get(key + ":ping"))
+            elif t == "xeneon-discord":
+                out[key] = online.discord_view(raw.get(t))
+            elif t == "xeneon-twitch":
+                out[key] = online.twitch_view(raw.get(key + ":twitch"))
+            elif t == "xeneon-achievements":
+                out[key] = online.achievements_view(raw.get(t))
+            elif t == "xeneon-release":
+                out[key] = online.countdown_view(s, raw.get(key + ":release"))
             elif t == "xeneon-board-temps":
                 out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
             elif t == "xeneon-voltages":
@@ -1260,6 +1289,7 @@ class Edge(QObject):
                 self._raw["gsr"] = play.screen_recorder_pids()
         elif self._obs is not None:
             self._obs.close()
+        self._tick_online(items, templates)
         if "xeneon-logins" in templates and (self._ticks % 60 == 0 or "xeneon-logins" not in self._raw):
             hours = max(1, min(168, int(next(i["settings"] for i in items
                                              if i["template"] == "xeneon-logins").get("hours") or 24)))
@@ -1296,6 +1326,56 @@ class Edge(QObject):
             if time.time() - self._ha_at >= every:
                 self._ha_at = time.time()
                 self.home_assistant.refresh()
+
+    def _tick_online(self, items, templates):
+        """Widgets 59-63: each instance of ping, Twitch and the countdown has its own settings."""
+        for item in items:
+            t, s, key = item["template"], item["settings"], item["key"]
+            if t == "xeneon-ping" and (self._ticks % 5 == 0 or key + ":ping" not in self._raw):
+                ping = self._pings.setdefault(key, online.Ping())
+                host, port = s.get("host") or "", int(s.get("port") or 0)
+                self._background(key + ":ping", lambda p=ping, h=host, n=port: p.read(h, n))
+            elif t == "xeneon-twitch" and (self._ticks % 120 == 0 or key + ":twitch" not in self._raw):
+                args = ((s.get("clientId") or "").strip(), (s.get("clientSecret") or "").strip(), s.get("channels") or "")
+                self._background(key + ":twitch", lambda a=args: self._twitch.read(*a))
+            elif t == "xeneon-release" and (self._ticks % 3600 == 0 or key + ":release" not in self._raw):
+                app = (s.get("appId") or "").strip()
+                if app.isdigit():
+                    self._background(key + ":release", lambda a=int(app): self._steam_store.read(a))
+                else:
+                    self._raw[key + ":release"] = None
+        if "xeneon-discord" in templates and self._ticks % 3 == 0:
+            s = next(i["settings"] for i in items if i["template"] == "xeneon-discord")
+            args = ((s.get("clientId") or "").strip(), (s.get("clientSecret") or "").strip())
+            self._background("xeneon-discord", lambda: self._discord.read(*args))
+        elif "xeneon-discord" not in templates and self._discord.conn is not None:
+            self._discord.close()
+        if "xeneon-achievements" in templates and (self._ticks % 300 == 0 or "xeneon-achievements" not in self._raw):
+            s = next(i["settings"] for i in items if i["template"] == "xeneon-achievements")
+            key, steam_id = (s.get("apiKey") or "").strip(), (s.get("steamId") or "").strip()
+
+            def read():
+                game_now = self._steam.read()
+                return self._achievements.read(key, steam_id or play.own_steam_id(game.steam_root()),
+                                               (game_now or {}).get("app"), (game_now or {}).get("name", ""))
+            self._background("xeneon-achievements", read)
+
+    @Slot(bool, bool)
+    def setDiscordVoice(self, mute, deaf):
+        item = next((i for i in self._all() if i["template"] == "xeneon-discord"), None)
+        if not item:
+            return
+        args = ((item["settings"].get("clientId") or "").strip(), (item["settings"].get("clientSecret") or "").strip())
+
+        def change():
+            self._discord.set_voice(*args, mute=mute, deaf=deaf)
+            return self._discord.read(*args)
+        self._background("xeneon-discord", change)
+
+    @Slot(str)
+    def openTwitch(self, login):
+        if re.fullmatch(r"\w{1,25}", login or ""):
+            QDesktopServices.openUrl(QUrl("https://www.twitch.tv/" + login))
 
     def _dnd_present(self):
         if self._dnd is None:

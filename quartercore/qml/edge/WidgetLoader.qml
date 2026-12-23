@@ -13,6 +13,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 44-48
 // Modified by wwoutt, 2026-12-23: widgets 49-53
 // Modified by wwoutt, 2026-12-23: widgets 54-58
+// Modified by wwoutt, 2026-12-23: widgets 59-63
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -77,6 +78,11 @@ Loader {
     Component { id: powerProfile; PowerProfileWidget { widget: loader.widget; info: loader.info } }
     Component { id: gameMode; GameModeWidget { widget: loader.widget; info: loader.info } }
     Component { id: recorder; RecorderWidget { widget: loader.widget; info: loader.info } }
+    Component { id: ping; PingWidget { widget: loader.widget; info: loader.info } }
+    Component { id: discord; DiscordWidget { widget: loader.widget; info: loader.info } }
+    Component { id: twitch; TwitchWidget { widget: loader.widget; info: loader.info } }
+    Component { id: achievements; AchievementsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: release; ReleaseWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -101,6 +107,8 @@ Loader {
         "xeneon-logins": logins, "xeneon-kernel": kernel, "xeneon-fps": fps, "xeneon-frametime": frametime,
         "xeneon-steam": steam,
         "xeneon-steam-launcher": steamLauncher, "xeneon-steam-friends": steamFriends,
-        "xeneon-power-profile": powerProfile, "xeneon-game-mode": gameMode, "xeneon-recorder": recorder
+        "xeneon-power-profile": powerProfile, "xeneon-game-mode": gameMode, "xeneon-recorder": recorder,
+        "xeneon-ping": ping, "xeneon-discord": discord, "xeneon-twitch": twitch,
+        "xeneon-achievements": achievements, "xeneon-release": release
     })[widget.template] || null
 }

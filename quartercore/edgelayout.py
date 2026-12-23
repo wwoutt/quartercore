@@ -12,6 +12,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 44-48
 # Modified by wwoutt, 2026-12-23: settings of widgets 49-53
 # Modified by wwoutt, 2026-12-23: settings of widgets 54-58 (secret: shown as dots in the editor)
+# Modified by wwoutt, 2026-12-23: settings of widgets 59-63
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -318,6 +319,33 @@ FIELDS = {
         DATA_COLOR, HEADER,
         {"name": "fanProfile", "label": N_("Fan profile"), "kind": "fanProfileOptional"},
         {"name": "normalProfile", "label": N_("Normal profile"), "kind": "fanProfile"}],
+    "xeneon-ping": [
+        DATA_COLOR, HEADER,
+        {"name": "host", "label": N_("Server (name or address)"), "kind": "text", "max": 253},
+        {"name": "port", "label": N_("Port (0: ping)"), "kind": "int", "min": 0, "max": 65535}],
+    "xeneon-discord": [
+        DATA_COLOR, HEADER,
+        {"name": "clientId", "label": N_("Discord app client ID"), "kind": "text", "max": 32, "optional": True},
+        {"name": "clientSecret", "label": N_("Discord app client secret"), "kind": "text", "max": 64,
+         "optional": True, "secret": True}],
+    "xeneon-twitch": [
+        DATA_COLOR, HEADER,
+        {"name": "channels", "label": N_("Channels (separated by commas)"), "kind": "text", "max": 1000,
+         "optional": True},
+        {"name": "clientId", "label": N_("Twitch app client ID"), "kind": "text", "max": 64, "optional": True},
+        {"name": "clientSecret", "label": N_("Twitch app client secret"), "kind": "text", "max": 64,
+         "optional": True, "secret": True}],
+    "xeneon-achievements": [
+        DATA_COLOR, HEADER,
+        {"name": "apiKey", "label": N_("Steam Web API key"), "kind": "text", "max": 64, "optional": True, "secret": True},
+        {"name": "steamId", "label": N_("SteamID64 (empty: find it)"), "kind": "text", "max": 20, "optional": True}],
+    "xeneon-release": [
+        DATA_COLOR, HEADER,
+        {"name": "appId", "label": N_("Steam app ID (from the store link)"), "kind": "text", "max": 12,
+         "optional": True},
+        {"name": "gameName", "label": N_("Name (empty: from Steam)"), "kind": "text", "max": 80, "optional": True},
+        {"name": "releaseDate", "label": N_("Date YYYY-MM-DD (empty: from Steam)"), "kind": "text", "max": 10,
+         "optional": True}],
     "xeneon-recorder": [
         DATA_COLOR, HEADER,
         {"name": "obsUrl", "label": N_("OBS WebSocket address"), "kind": "text", "max": 200},

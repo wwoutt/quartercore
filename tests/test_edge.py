@@ -35,9 +35,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-58, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 59)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 58)
+        # The 16 of OpenLinkHub and Quartercore's own 17-63, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 64)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 63)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
