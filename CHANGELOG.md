@@ -3,6 +3,26 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.26.0 (2026-12-23)
+
+Five new kiosk widgets for gaming:
+
+- **Steam launcher**: a button per installed Steam game, the ones played last
+  first; a tap starts the game.
+- **Steam friends**: which friends are online and what they play. Needs your own
+  Steam Web API key (steamcommunity.com/dev/apikey) in the widget's settings,
+  shown as dots; your SteamID64 is found by itself. Your friends list must be public.
+- **Power profile**: power saver, balanced or performance through
+  power-profiles-daemon (or tuned-ppd), one tap to switch; no root needed.
+- **Game mode**: one tap turns on Do Not Disturb, the performance profile and, if
+  you choose one, a fan profile; another tap puts everything back. Do Not Disturb
+  ends by itself when Quartercore stops.
+- **Recording**: start or stop recording and save the replay in OBS (through
+  its WebSocket server, with the password in the widget's settings), or save
+  the replay of a running gpu-screen-recorder.
+
+Widget settings can be secret now (shown as dots in the editor).
+
 ## 0.25.0 (2026-12-23)
 
 Five new kiosk widgets for the system and for gaming; none of them needs OpenLinkHub:

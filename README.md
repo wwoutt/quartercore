@@ -129,6 +129,10 @@ not audited by an independent developer.
   - **System and gaming widgets** (0.25): **logins and sudo**, the **kernel
     and graphics drivers**, **FPS** and **frame times** of the running game
     (from MangoHud's log) and the **Steam** game you play with its play time.
+  - **Gaming controls** (0.26): a **Steam launcher**, **Steam friends**
+    online, the **power profile**, a **game mode** button (Do Not Disturb,
+    performance and a fan profile) and **recording** buttons for OBS or
+    gpu-screen-recorder.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
