@@ -9,6 +9,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 29-33
 # Modified by wwoutt, 2026-12-23: settings of widgets 34-38
 # Modified by wwoutt, 2026-12-23: settings of widgets 39-43
+# Modified by wwoutt, 2026-12-23: settings of widgets 44-48
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -284,6 +285,15 @@ FIELDS = {
         DATA_COLOR, HEADER,
         {"name": "historySeconds", "label": N_("Seconds in the graph"), "kind": "int", "min": 10, "max": 600}],
     "xeneon-disk-health": [DATA_COLOR, HEADER],
+    "xeneon-updates": [
+        DATA_COLOR, HEADER, {"name": "checkHours", "label": N_("Check every (hours)"), "kind": "int", "min": 1, "max": 48}],
+    "xeneon-containers": [DATA_COLOR, HEADER],
+    "xeneon-board-temps": [
+        DATA_COLOR, HEADER, UNIT,
+        {"name": "warnAt", "label": N_("Warn from (°C)"), "kind": "int", "min": 20, "max": 120}],
+    "xeneon-voltages": [DATA_COLOR, HEADER],
+    "xeneon-journal": [
+        DATA_COLOR, HEADER, {"name": "hours", "label": N_("Hours back"), "kind": "int", "min": 1, "max": 48}],
     "xeneon-disk-activity": [DATA_COLOR, HEADER],
     "xeneon-swap": [DATA_COLOR, HEADER],
     "xeneon-services": [

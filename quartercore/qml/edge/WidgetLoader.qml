@@ -10,6 +10,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 29-33
 // Modified by wwoutt, 2026-12-23: widgets 34-38
 // Modified by wwoutt, 2026-12-23: widgets 39-43
+// Modified by wwoutt, 2026-12-23: widgets 44-48
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -59,6 +60,11 @@ Loader {
     Component { id: diskActivity; DiskActivityWidget { widget: loader.widget; info: loader.info } }
     Component { id: swapWidget; SwapWidget { widget: loader.widget; info: loader.info } }
     Component { id: services; ServicesWidget { widget: loader.widget; info: loader.info } }
+    Component { id: updates; UpdatesWidget { widget: loader.widget; info: loader.info } }
+    Component { id: containers; ContainersWidget { widget: loader.widget; info: loader.info } }
+    Component { id: boardTemps; BoardTempsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: voltagesWidget; VoltagesWidget { widget: loader.widget; info: loader.info } }
+    Component { id: journal; JournalWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -77,6 +83,8 @@ Loader {
         "xeneon-fan-grid": fanGrid, "xeneon-sensors": sensorRow, "xeneon-firmware": firmware,
         "xeneon-cpu-cores": cpuCores, "xeneon-cpu-clocks": cpuClocks,
         "xeneon-cpu-power": cpuPower, "xeneon-disk-health": diskHealth, "xeneon-disk-activity": diskActivity,
-        "xeneon-swap": swapWidget, "xeneon-services": services
+        "xeneon-swap": swapWidget, "xeneon-services": services,
+        "xeneon-updates": updates, "xeneon-containers": containers, "xeneon-board-temps": boardTemps,
+        "xeneon-voltages": voltagesWidget, "xeneon-journal": journal
     })[widget.template] || null
 }

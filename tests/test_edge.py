@@ -35,9 +35,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-43, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 44)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 43)
+        # The 16 of OpenLinkHub and Quartercore's own 17-48, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 49)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 48)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -552,6 +552,23 @@ class EdgeTest(unittest.TestCase):
         self.assertIn("available", self.data(39))
         if self.data(43)["available"]:
             self.assertEqual([r["name"] for r in self.data(43)["services"]], ["OpenLinkHub", "quartercore-core"])
+
+    def test_widgets_44_to_48(self):
+        # The package managers are not asked: that would use the network
+        from quartercore import hostwidgets
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        self.edge._updates = hostwidgets.Updates(run=lambda args: (0, ""), which=lambda name: name == "flatpak",
+                                                 ostree=lambda: False)
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget_id in (44, 45, 46, 47, 48):
+            self.editor.add(widget_id)
+        self.editor.save()
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(i).get("reason") != "loading" and "available" in self.data(i)
+                                         for i in (44, 45, 46, 47, 48)), 15000))
+        self.assertEqual(self.data(44)["rows"], [{"name": "Flatpak", "count": 0, "image": False}])
 
     def test_second_set(self):
         self.start(2)

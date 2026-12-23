@@ -41,7 +41,8 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 30: N_("Headset"), 31: N_("Microphone"), 32: N_("Battery Alert"), 33: N_("Quiet Mode"),
                 34: N_("Fan Grid"), 35: N_("Temperature Sensors"), 36: N_("Firmware"), 37: N_("CPU Cores"),
                 38: N_("CPU Clocks"), 39: N_("CPU Power"), 40: N_("Disk Health"), 41: N_("Disk Activity"),
-                42: N_("Swap"), 43: N_("Services")}
+                42: N_("Swap"), 43: N_("Services"), 44: N_("Updates"), 45: N_("Containers"),
+                46: N_("Board Temperatures"), 47: N_("Voltages"), 48: N_("System Log Errors")}
 WATCH_INTERVAL_MS = 3000
 
 

@@ -18,6 +18,8 @@
 # Modified by wwoutt, 2026-12-23: widgets 34-38: fan grid, temperature sensors, firmware, CPU cores, CPU clocks
 # Modified by wwoutt, 2026-12-23: widgets 39-43 (systemwidgets.py): CPU power, disk health, disk activity,
 #   swap and zram, services
+# Modified by wwoutt, 2026-12-23: widgets 44-48 (hostwidgets.py): updates, containers, board temperatures,
+#   voltages, system log errors
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -40,6 +42,7 @@ from .batteries import other_batteries
 from .energy import EnergyMeter
 from . import widgetviews as views
 from . import systemwidgets as system
+from . import hostwidgets as host
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -141,6 +144,14 @@ WIDGET_DEFAULTS = {
     42: {"name": "Swap", "template": "xeneon-swap", "headerText": "Swap", "dataColor": "#a78bfa"},
     43: {"name": "Services", "template": "xeneon-services", "headerText": "Services", "dataColor": "#4ade80",
          "services": "OpenLinkHub, quartercore-core"},
+    44: {"name": "Updates", "template": "xeneon-updates", "headerText": "Updates", "dataColor": "#4ade80",
+         "checkHours": 6},
+    45: {"name": "Containers", "template": "xeneon-containers", "headerText": "Containers", "dataColor": "#38bdf8"},
+    46: {"name": "Board Temperatures", "template": "xeneon-board-temps", "headerText": "Motherboard",
+         "dataColor": "#FFC107", "unit": "°C", "warnAt": 70},
+    47: {"name": "Voltages", "template": "xeneon-voltages", "headerText": "Voltages", "dataColor": "#38bdf8"},
+    48: {"name": "System Log Errors", "template": "xeneon-journal", "headerText": "Log errors", "dataColor": "#f87171",
+         "hours": 1},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -818,6 +829,10 @@ class Edge(QObject):
         self._udisks = system.UDisks()
         self._services = system.Services()
         self._busy = set()
+        self._updates = host.Updates()
+        self._updates_checked = ""
+        self._containers = host.Containers()
+        self._journal = host.JournalErrors()
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -1062,6 +1077,19 @@ class Edge(QObject):
             elif t == "xeneon-services":
                 out[key] = system.services_view(raw["services"]) if "services" in raw \
                     else {"available": False, "reason": "loading"}
+            elif t in ("xeneon-updates", "xeneon-containers", "xeneon-journal") and t not in raw:
+                out[key] = {"available": False, "reason": "loading"}
+            elif t == "xeneon-updates":
+                out[key] = dict(host.updates_view(raw[t]), checked=self._updates_checked,
+                                every=int(s.get("checkHours") or 6))
+            elif t == "xeneon-containers":
+                out[key] = host.containers_view(raw[t])
+            elif t == "xeneon-journal":
+                out[key] = host.journal_view(raw[t], int(s.get("hours") or 1))
+            elif t == "xeneon-board-temps":
+                out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
+            elif t == "xeneon-voltages":
+                out[key] = host.voltages_view(raw.get("voltages"))
             elif t == "xeneon-microphone":
                 out[key] = views.microphone_view(raw.get("microphone"))
             elif t == "xeneon-battery-alert":
@@ -1133,6 +1161,23 @@ class Edge(QObject):
             units = system.parse_units(next(i["settings"] for i in items
                                             if i["template"] == "xeneon-services").get("services"))
             self._background("services", lambda: self._services.read(units))
+        every = 3600 * max(1, min(48, int(next((i["settings"] for i in items if i["template"] == "xeneon-updates"),
+                                               {}).get("checkHours") or 6)))
+        if "xeneon-updates" in templates and (self._ticks % every == 0 or "xeneon-updates" not in self._raw):
+            def check():
+                found = self._updates.read()
+                self._updates_checked = datetime.now().strftime("%H:%M")
+                return found
+            self._background("xeneon-updates", check)
+        if "xeneon-containers" in templates and (self._ticks % 10 == 0 or "xeneon-containers" not in self._raw):
+            self._background("xeneon-containers", self._containers.read)
+        if "xeneon-journal" in templates and (self._ticks % 60 == 0 or "xeneon-journal" not in self._raw):
+            hours = max(1, min(48, int(next(i["settings"] for i in items
+                                            if i["template"] == "xeneon-journal").get("hours") or 1)))
+            self._background("xeneon-journal", lambda: self._journal.read(hours))
+        if templates & {"xeneon-board-temps", "xeneon-voltages"} and self._ticks % 2 == 0:
+            self._raw["boardTemps"] = host.board_temperatures()
+            self._raw["voltages"] = host.voltages()
         if "xeneon-cpu-cores" in templates:
             self._raw["cpuCores"] = self._cpu_cores.read()
         if "xeneon-cpu-clocks" in templates:
