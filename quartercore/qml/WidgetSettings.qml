@@ -117,6 +117,7 @@ ColumnLayout {
                             width: parent ? parent.width : implicitWidth
                             text: row.value === undefined || row.value === null ? "" : String(row.value)
                             validator: row.field.kind === "float" ? numberCheck : null
+                            echoMode: row.field.secret ? TextInput.Password : TextInput.Normal
                             onEditingFinished: form.set(row.field.name, text)
                             DoubleValidator { id: numberCheck; bottom: row.field.min ?? -1e9; top: row.field.max ?? 1e9; locale: "C" }
                         }

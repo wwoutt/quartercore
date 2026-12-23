@@ -12,6 +12,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 39-43
 // Modified by wwoutt, 2026-12-23: widgets 44-48
 // Modified by wwoutt, 2026-12-23: widgets 49-53
+// Modified by wwoutt, 2026-12-23: widgets 54-58
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -71,6 +72,11 @@ Loader {
     Component { id: fps; GameGraphWidget { widget: loader.widget; info: loader.info; frametimes: false } }
     Component { id: frametime; GameGraphWidget { widget: loader.widget; info: loader.info; frametimes: true } }
     Component { id: steam; SteamWidget { widget: loader.widget; info: loader.info } }
+    Component { id: steamLauncher; SteamLauncherWidget { widget: loader.widget; info: loader.info } }
+    Component { id: steamFriends; SteamFriendsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: powerProfile; PowerProfileWidget { widget: loader.widget; info: loader.info } }
+    Component { id: gameMode; GameModeWidget { widget: loader.widget; info: loader.info } }
+    Component { id: recorder; RecorderWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -93,6 +99,8 @@ Loader {
         "xeneon-updates": updates, "xeneon-containers": containers, "xeneon-board-temps": boardTemps,
         "xeneon-voltages": voltagesWidget, "xeneon-journal": journal,
         "xeneon-logins": logins, "xeneon-kernel": kernel, "xeneon-fps": fps, "xeneon-frametime": frametime,
-        "xeneon-steam": steam
+        "xeneon-steam": steam,
+        "xeneon-steam-launcher": steamLauncher, "xeneon-steam-friends": steamFriends,
+        "xeneon-power-profile": powerProfile, "xeneon-game-mode": gameMode, "xeneon-recorder": recorder
     })[widget.template] || null
 }

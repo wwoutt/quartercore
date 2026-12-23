@@ -22,6 +22,8 @@
 #   voltages, system log errors
 # Modified by wwoutt, 2026-12-23: widgets 49-53 (gamewidgets.py): logins, kernel and drivers, FPS,
 #   frame times, Steam
+# Modified by wwoutt, 2026-12-23: widgets 54-58 (playwidgets.py): Steam launcher, Steam friends, power profile,
+#   game mode, recording
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -38,6 +40,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from PySide6.QtCore import Property, QObject, QTimer, QUrl, QUrlQuery, Signal, Slot
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtNetwork import QNetworkRequest
 
 from .batteries import other_batteries
@@ -46,6 +49,7 @@ from . import widgetviews as views
 from . import systemwidgets as system
 from . import hostwidgets as host
 from . import gamewidgets as game
+from . import playwidgets as play
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -162,6 +166,16 @@ WIDGET_DEFAULTS = {
     52: {"name": "Frame Times", "template": "xeneon-frametime", "headerText": "Frame times", "dataColor": "#38bdf8",
          "logFolder": ""},
     53: {"name": "Steam", "template": "xeneon-steam", "headerText": "Steam", "dataColor": "#38bdf8"},
+    54: {"name": "Steam Launcher", "template": "xeneon-steam-launcher", "headerText": "Play", "dataColor": "#38bdf8",
+         "count": 6},
+    55: {"name": "Steam Friends", "template": "xeneon-steam-friends", "headerText": "Friends", "dataColor": "#4ade80",
+         "apiKey": "", "steamId": ""},
+    56: {"name": "Power Profile", "template": "xeneon-power-profile", "headerText": "Power profile",
+         "dataColor": "#FFC107"},
+    57: {"name": "Game Mode", "template": "xeneon-game-mode", "headerText": "Game mode", "dataColor": "#a78bfa",
+         "fanProfile": "", "normalProfile": "Normal"},
+    58: {"name": "Recording", "template": "xeneon-recorder", "headerText": "Recording", "dataColor": "#f87171",
+         "obsUrl": "ws://127.0.0.1:4455", "obsPassword": ""},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -846,6 +860,11 @@ class Edge(QObject):
         self._logins = game.Logins()
         self._mangohud = game.MangoHud()
         self._steam = game.Steam()
+        self._friends = play.SteamFriends()
+        self._power_profiles = play.PowerProfiles()
+        self._dnd = None
+        self._game_mode = None
+        self._obs = None
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -1111,6 +1130,20 @@ class Edge(QObject):
                 found = raw.get("mangohud")
                 out[key] = game.fps_view(found, max(10, int(s.get("seconds") or 60) * 10)) if t == "xeneon-fps" \
                     else game.frametime_view(found)
+            elif t == "xeneon-steam-launcher":
+                out[key] = play.launcher_view(game.steam_root(), max(1, min(20, int(s.get("count") or 6))))
+            elif t == "xeneon-steam-friends":
+                out[key] = play.friends_view(raw.get(t))
+            elif t == "xeneon-power-profile":
+                out[key] = play.profile_view(raw[t]) if t in raw else {"available": False, "reason": "loading"}
+            elif t == "xeneon-game-mode":
+                out[key] = play.game_mode_view(self._game_mode is not None, self._dnd_present(),
+                                               raw.get("xeneon-power-profile"), s)
+            elif t == "xeneon-recorder":
+                obs = self._obs
+                out[key] = play.recorder_view(bool(obs and obs.ready), obs.error if obs else "",
+                                              bool(obs and obs.recording), bool(obs and obs.replay),
+                                              bool(raw.get("gsr")))
             elif t == "xeneon-board-temps":
                 out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
             elif t == "xeneon-voltages":
@@ -1167,7 +1200,10 @@ class Edge(QObject):
                                                                                  int(s.get("count") or 5))
         if templates & {"xeneon-battery-status", "xeneon-battery-alert"} and self._ticks % 10 == 0:
             self._raw["otherBatteries"] = other_batteries()
-        if templates & FULL_DEVICE_TEMPLATES and (self._ticks % RGB_REFRESH == 0 or "fullDevices" not in self._raw):
+        # Game mode needs the fans only when it sets a fan profile
+        wants_fans = any(i["template"] == "xeneon-game-mode" and i["settings"].get("fanProfile") for i in items)
+        if (templates & FULL_DEVICE_TEMPLATES or wants_fans) and (
+                self._ticks % RGB_REFRESH == 0 or "fullDevices" not in self._raw):
             self._refresh_rgb()
         if "xeneon-cpu-power" in templates:
             reading = self._cpu_power.read()
@@ -1205,6 +1241,25 @@ class Edge(QObject):
                           if i["template"] in ("xeneon-fps", "xeneon-frametime"))
             self._raw["mangohud"] = self._mangohud.read(os.path.expanduser(folder) if folder
                                                         else game.mangohud_folder())
+        if "xeneon-steam-friends" in templates and (self._ticks % 60 == 0 or "xeneon-steam-friends" not in self._raw):
+            s = next(i["settings"] for i in items if i["template"] == "xeneon-steam-friends")
+            key, steam_id = (s.get("apiKey") or "").strip(), (s.get("steamId") or "").strip()
+            self._background("xeneon-steam-friends",
+                             lambda: self._friends.read(key, steam_id or play.own_steam_id(game.steam_root())))
+        if templates & {"xeneon-power-profile", "xeneon-game-mode"} and (
+                self._ticks % 10 == 0 or "xeneon-power-profile" not in self._raw):
+            self._background("xeneon-power-profile", self._power_profiles.read)
+        if "xeneon-recorder" in templates:
+            if self._obs is None:
+                self._obs = play.Obs(self)
+                self._obs.changed.connect(self._rebuild)
+            if self._ticks % 5 == 0 and not self._obs.ready:
+                s = next(i["settings"] for i in items if i["template"] == "xeneon-recorder")
+                self._obs.connect_to(s.get("obsUrl") or "ws://127.0.0.1:4455", s.get("obsPassword") or "")
+            if self._ticks % 2 == 0:
+                self._raw["gsr"] = play.screen_recorder_pids()
+        elif self._obs is not None:
+            self._obs.close()
         if "xeneon-logins" in templates and (self._ticks % 60 == 0 or "xeneon-logins" not in self._raw):
             hours = max(1, min(168, int(next(i["settings"] for i in items
                                              if i["template"] == "xeneon-logins").get("hours") or 24)))
@@ -1241,6 +1296,61 @@ class Edge(QObject):
             if time.time() - self._ha_at >= every:
                 self._ha_at = time.time()
                 self.home_assistant.refresh()
+
+    def _dnd_present(self):
+        if self._dnd is None:
+            self._dnd = play.DoNotDisturb()
+        return self._dnd.present
+
+    @Slot(int)
+    def launchSteamGame(self, app):
+        """A tap on a game: Steam starts it."""
+        if int(app) > 0:
+            QDesktopServices.openUrl(play.launch_url(app))
+
+    @Slot(str)
+    def setPowerProfile(self, profile):
+        def change():
+            self._power_profiles.set(profile)
+            return self._power_profiles.read()
+        self._background("xeneon-power-profile", change)
+
+    @Slot()
+    def toggleGameMode(self):
+        """Game mode: notifications off, the performance power profile and, if chosen, a fan profile.
+        A second tap puts everything back."""
+        item = next((i for i in self._all() if i["template"] == "xeneon-game-mode"), None)
+        s = item["settings"] if item else {}
+        power = self._raw.get("xeneon-power-profile")
+        fans = s.get("fanProfile") or ""
+        if self._game_mode is None:
+            self._dnd_present() and self._dnd.inhibit()
+            self._game_mode = {"power": power["active"] if power else None}
+            if power and "performance" in power["profiles"]:
+                self.setPowerProfile("performance")
+            target = fans
+        else:
+            self._dnd and self._dnd.release()
+            previous, self._game_mode = self._game_mode, None
+            if previous["power"]:
+                self.setPowerProfile(previous["power"])
+            target = s.get("normalProfile") or "Normal" if fans else ""
+        if target:
+            for serial in views.speed_hubs(self._raw.get("fullDevices")):
+                self.backend.setHubSpeedProfile(serial, target)
+        self._rebuild()
+
+    @Slot()
+    def toggleRecording(self):
+        if self._obs and self._obs.ready:
+            self._obs.request("ToggleRecord")
+
+    @Slot()
+    def saveReplay(self):
+        if self._obs and self._obs.ready and self._obs.replay:
+            self._obs.request("SaveReplayBuffer")
+        elif play.save_screen_recorder_replay(play.screen_recorder_pids()):
+            self.backend.notify.emit(self.tr("Replay saved"), True)
 
     def _background(self, key, read):
         """Runs a slow reader (D-Bus, systemctl) off the interface thread; the next tick shows the result."""

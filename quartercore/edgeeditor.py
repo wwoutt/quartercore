@@ -43,7 +43,9 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 38: N_("CPU Clocks"), 39: N_("CPU Power"), 40: N_("Disk Health"), 41: N_("Disk Activity"),
                 42: N_("Swap"), 43: N_("Services"), 44: N_("Updates"), 45: N_("Containers"),
                 46: N_("Board Temperatures"), 47: N_("Voltages"), 48: N_("System Log Errors"), 49: N_("Logins"),
-                50: N_("Kernel and Drivers"), 51: N_("FPS"), 52: N_("Frame Times"), 53: N_("Steam")}
+                50: N_("Kernel and Drivers"), 51: N_("FPS"), 52: N_("Frame Times"), 53: N_("Steam"),
+                54: N_("Steam Launcher"), 55: N_("Steam Friends"), 56: N_("Power Profile"), 57: N_("Game Mode"),
+                58: N_("Recording")}
 WATCH_INTERVAL_MS = 3000
 
 
@@ -414,6 +416,8 @@ class EdgeEditor(QObject):
                 {"value": d["serial"], "name": d["product"]} for d in self.backend.devices if d.get("page") == "psu"]
         if kind == "fanProfile":
             return [{"value": name, "name": name} for name in self._fan_profiles]
+        if kind == "fanProfileOptional":
+            return [{"value": "", "name": self.tr("Don't change")}] + self.choices("fanProfile", device)
         if kind == "storageSensor":
             return [{"value": "", "name": self.tr("Don't show")}, {"value": "*", "name": self.tr("All drives")}] + [
                 {"value": t["Key"], "name": "%s (%s)" % (t["Model"], t["Key"])} for t in sensors.storage_temperatures()]

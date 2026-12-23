@@ -11,6 +11,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 39-43
 # Modified by wwoutt, 2026-12-23: settings of widgets 44-48
 # Modified by wwoutt, 2026-12-23: settings of widgets 49-53
+# Modified by wwoutt, 2026-12-23: settings of widgets 54-58 (secret: shown as dots in the editor)
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -306,6 +307,22 @@ FIELDS = {
         {"name": "logFolder", "label": N_("MangoHud log folder (empty: from MangoHud.conf)"), "kind": "text", "max": 300,
          "optional": True}],
     "xeneon-steam": [DATA_COLOR, HEADER],
+    "xeneon-steam-launcher": [
+        DATA_COLOR, HEADER, {"name": "count", "label": N_("Games"), "kind": "int", "min": 1, "max": 20}],
+    "xeneon-steam-friends": [
+        DATA_COLOR, HEADER,
+        {"name": "apiKey", "label": N_("Steam Web API key"), "kind": "text", "max": 64, "optional": True, "secret": True},
+        {"name": "steamId", "label": N_("SteamID64 (empty: find it)"), "kind": "text", "max": 20, "optional": True}],
+    "xeneon-power-profile": [DATA_COLOR, HEADER],
+    "xeneon-game-mode": [
+        DATA_COLOR, HEADER,
+        {"name": "fanProfile", "label": N_("Fan profile"), "kind": "fanProfileOptional"},
+        {"name": "normalProfile", "label": N_("Normal profile"), "kind": "fanProfile"}],
+    "xeneon-recorder": [
+        DATA_COLOR, HEADER,
+        {"name": "obsUrl", "label": N_("OBS WebSocket address"), "kind": "text", "max": 200},
+        {"name": "obsPassword", "label": N_("OBS WebSocket password"), "kind": "text", "max": 200, "optional": True,
+         "secret": True}],
     "xeneon-journal": [
         DATA_COLOR, HEADER, {"name": "hours", "label": N_("Hours back"), "kind": "int", "min": 1, "max": 48}],
     "xeneon-disk-activity": [DATA_COLOR, HEADER],

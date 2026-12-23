@@ -35,9 +35,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-53, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 54)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 53)
+        # The 16 of OpenLinkHub and Quartercore's own 17-58, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 59)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 58)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -569,6 +569,51 @@ class EdgeTest(unittest.TestCase):
         self.assertTrue(wait(lambda: all(self.data(i).get("reason") != "loading" and "available" in self.data(i)
                                          for i in (44, 45, 46, 47, 48)), 15000))
         self.assertEqual(self.data(44)["rows"], [{"name": "Flatpak", "count": 0, "image": False}])
+
+    def test_game_mode(self):
+        # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer
+        class Dnd:
+            present, cookie = True, None
+
+            def inhibit(self):
+                self.cookie = 7
+
+            def release(self):
+                self.cookie = None
+
+        class Profiles:
+            active = "balanced"
+
+            def read(self):
+                return {"active": self.active, "profiles": ["power-saver", "balanced", "performance"]}
+
+            def set(self, profile):
+                self.active = profile
+                return True
+        self.start(1)
+        self.backend.refresh()
+        self.backend.refreshDevices()
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11 and self.backend.devices and self.backend.connected))
+        self.edge._dnd, self.edge._power_profiles = Dnd(), Profiles()
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        self.editor.add(57)
+        self.editor.save()
+        item = next(i for i in self.edge._all() if i["template"] == "xeneon-game-mode")
+        item["settings"].update(fanProfile="Performance", normalProfile="Normal")
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: self.data(57).get("available") and "fullDevices" in self.edge._raw
+                             and self.edge._raw.get("xeneon-power-profile")))
+        self.edge.toggleGameMode()
+        self.assertTrue(self.data(57)["on"])
+        self.assertEqual(self.edge._dnd.cookie, 7)
+        self.assertTrue(wait(lambda: self.edge._power_profiles.active == "performance"))
+        speeds = lambda profile: [r for r in self.state.requests if r[1] == "/api/speed" and r[2]["profile"] == profile]
+        self.assertTrue(wait(lambda: len(speeds("Performance")) == 2))
+        self.edge.toggleGameMode()
+        self.assertFalse(self.data(57)["on"])
+        self.assertIsNone(self.edge._dnd.cookie)
+        self.assertTrue(wait(lambda: self.edge._power_profiles.active == "balanced" and len(speeds("Normal")) == 2))
 
     def test_second_set(self):
         self.start(2)
