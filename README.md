@@ -136,6 +136,9 @@ not audited by an independent developer.
   - **Online gaming** (0.27): **ping** to a game server, your **Discord**
     voice channel with mute and deafen buttons, live **Twitch** channels,
     Steam **achievements** of your last game and a **release countdown**.
+  - **Deals and desk tools** (0.28): Steam **wishlist deals**, your game
+    **controllers** with battery, a **task list** (own or Home Assistant), a
+    **Pomodoro** timer and a **stopwatch with timers**.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

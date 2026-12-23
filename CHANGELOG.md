@@ -3,6 +3,22 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.28.0 (2026-12-23)
+
+Five new kiosk widgets, for games and for getting things done:
+
+- **Wishlist deals**: games on your Steam wishlist that are on sale now, with the
+  discount, the price and until when. No key needed; your wishlist must be public.
+  Only Steam: GOG has no public wishlist API.
+- **Controllers**: connected game pads, over USB or Bluetooth, with their battery
+  when the kernel reports one.
+- **Tasks**: your own task list (in `~/.config/Quartercore/tasks.json`) or a Home
+  Assistant to-do list. Tap to tick off, hold to remove, type to add.
+- **Pomodoro**: work and break periods with a ring, rounds and a long break; a
+  desktop notification when a period ends.
+- **Stopwatch and timers**: a stopwatch with laps, and timers started with one tap
+  (your own minutes); a finished timer blinks and notifies until you tap it away.
+
 ## 0.27.0 (2026-12-23)
 
 Five new kiosk widgets for playing online:
