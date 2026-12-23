@@ -535,5 +535,12 @@
   "No AIO cooler found": "Geen AIO-koeler gevonden",
   "liquid": "vloeistof",
   "Power Supply Rails": "Voedingsrails",
-  "in %1": "in %1"
+  "in %1": "in %1",
+  "Energy Costs": "Stroomkosten",
+  "No power supply that measures its power found": "Geen voeding gevonden die haar verbruik meet",
+  "Today": "Vandaag",
+  "This week": "Deze week",
+  "This month": "Deze maand",
+  "Counted while Quartercore runs": "Geteld terwijl Quartercore draait",
+  "Not measuring now: no data from the power supply": "Meet nu niet: geen gegevens van de voeding"
 }

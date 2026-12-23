@@ -2,7 +2,7 @@
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-12: running average and step of the GPU load gauge
-# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25), power supply rails (26)
+# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25), power supply rails (26), energy costs (27)
 #
 # Run: python3 -m unittest discover -s tests
 
@@ -27,11 +27,17 @@ from quartercore.backend import Backend  # noqa: E402
 from test_backend import wait  # noqa: E402
 
 
+def TEMP_ENERGY():
+    """An energy meter in a temporary folder, so tests never touch the real one."""
+    from quartercore.energy import EnergyMeter
+    return EnergyMeter(Path(tempfile.mkdtemp()) / "energy.json")
+
+
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-26, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 27)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 26)
+        # The 16 of OpenLinkHub and Quartercore's own 17-27, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 28)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 27)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -212,6 +218,48 @@ class FanCurveTest(unittest.TestCase):
         self.assertIsNone(e.profile_temperature(10, 50, 60, devices))   # power supply: not read here
 
 
+class EnergyTest(unittest.TestCase):
+    def meter(self):
+        from quartercore.energy import EnergyMeter
+        self.now = 0.0
+        self.path = Path(tempfile.mkdtemp()) / "energy.json"
+        return EnergyMeter(self.path, clock=lambda: self.now)
+
+    def test_counts_and_saves(self):
+        from datetime import date
+        from quartercore.energy import EnergyMeter
+        m = self.meter()
+        day = date(2026, 12, 23)                  # a Wednesday
+        m.add(500, day)                           # first sample: nothing yet
+        for _ in range(36):                       # 500 W for 72 s = 0.01 kWh
+            self.now += 2
+            m.add(500, day)
+        self.assertAlmostEqual(m.totals(day)["today"], 0.01)
+        self.assertTrue(self.path.exists())       # saved after a minute
+        m.days["2026-12-21"] = 1.0                # Monday: this week
+        m.days["2026-12-01"] = 2.0                # this month
+        m.days["2026-11-30"] = 4.0                # last month
+        t = m.totals(day)
+        self.assertAlmostEqual(t["week"], 1.01)
+        self.assertAlmostEqual(t["month"], 3.01)
+        m.save()
+        self.assertAlmostEqual(EnergyMeter(self.path).totals(day)["month"], 3.01)
+
+    def test_gaps_are_skipped(self):
+        m = self.meter()
+        m.add(500)
+        self.now += 300                           # asleep for 5 minutes
+        m.add(500)
+        self.assertEqual(sum(m.days.values()), 0)
+
+    def test_view(self):
+        v = e.energy_view(True, {"today": 1.5, "week": 3, "month": 10}, {"pricePerKwh": 0.3, "currency": "€"})
+        self.assertEqual(v["rows"][0], {"period": "today", "kwh": "1.50 kWh", "cost": "€ 0.45"})
+        self.assertFalse(e.energy_view(False, {"today": 0, "week": 0, "month": 0}, {})["available"])
+        # Without the power supply now, the totals so far still show
+        self.assertTrue(e.energy_view(False, {"today": 0, "week": 1, "month": 1}, {})["available"])
+
+
 class RailsTest(unittest.TestCase):
     def test_nominal_volts(self):
         self.assertEqual([e.nominal_volts(n) for n in ("12V Rail", "5V Rail", "3.3V Rail", "3,3 V", "Fan")],
@@ -336,7 +384,7 @@ class EdgeTest(unittest.TestCase):
         self.path = Path(self.tmp.name) / "xeneon-edge.json"
         self.backend = Backend(self.url)
         self.media = FakeMedia()
-        self.edge = e.Edge(self.backend, sensors=FakeSensors, media=self.media)
+        self.edge = e.Edge(self.backend, sensors=FakeSensors, media=self.media, energy=TEMP_ENERGY())
         self.edge.weather_url = self.url + "/weather"
         self.messages = []
         self.backend.notify.connect(lambda text, ok: self.messages.append((text, ok)))
@@ -445,7 +493,7 @@ class EditorTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.path = Path(self.tmp.name) / "xeneon-edge.json"
         self.backend = Backend(self.url)
-        self.edge = e.Edge(self.backend, sensors=FakeSensors, media=FakeMedia())
+        self.edge = e.Edge(self.backend, sensors=FakeSensors, media=FakeMedia(), energy=TEMP_ENERGY())
         self.messages = []
         self.backend.notify.connect(lambda text, ok: self.messages.append((text, ok)))
         self.editor = EdgeEditor(self.backend, self.edge, path=self.path)

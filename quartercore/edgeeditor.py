@@ -37,7 +37,7 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 13: N_("Cooling Overview"), 14: N_("Profile Shortcuts"), 15: N_("Memory Usage"),
                 16: N_("Storage Overview"), 17: N_("Network"), 18: N_("Power"), 19: N_("GPU Details"),
                 20: N_("Home Assistant"), 21: N_("Top Processes"), 22: N_("System Info"),
-                23: N_("Home Assistant Buttons"), 24: N_("Fan Curve"), 25: N_("AIO Cooler"), 26: N_("Power Supply Rails")}
+                23: N_("Home Assistant Buttons"), 24: N_("Fan Curve"), 25: N_("AIO Cooler"), 26: N_("Power Supply Rails"), 27: N_("Energy Costs")}
 WATCH_INTERVAL_MS = 3000
 
 

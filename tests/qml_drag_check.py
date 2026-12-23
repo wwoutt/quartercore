@@ -1,6 +1,7 @@
 # Drags and resizes a widget in the XENEON EDGE editor with simulated mouse events
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-12-23: a temporary energy meter (energy.py) for the kiosk
 #
 # Run by tests/test_edge.py in its own process (QML needs a QApplication);
 # offscreen, against the fake OpenLinkHub. Prints one JSON line with the result.
@@ -16,6 +17,12 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
+
+
+def TEMP_ENERGY():
+    """An energy meter in a temporary folder, so tests never touch the real one."""
+    from quartercore.energy import EnergyMeter
+    return EnergyMeter(Path(tempfile.mkdtemp()) / "energy.json")
 app = QApplication([])
 import fake_openlinkhub
 server, url, state = fake_openlinkhub.start()
@@ -27,7 +34,7 @@ from quartercore.settings import Settings
 from test_edge import FakeSensors, FakeMedia
 from test_backend import wait
 backend = Backend(url)
-edge = Edge(backend, sensors=FakeSensors, media=FakeMedia())
+edge = Edge(backend, sensors=FakeSensors, media=FakeMedia(), energy=TEMP_ENERGY())
 editor = EdgeEditor(backend, edge)
 settings = Settings()
 engine = QQmlApplicationEngine()

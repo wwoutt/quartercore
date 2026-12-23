@@ -4,6 +4,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widget 24 (fan curve)
 # Modified by wwoutt, 2026-12-23: settings of widget 25 (AIO)
 # Modified by wwoutt, 2026-12-23: settings of widget 26 (power supply rails)
+# Modified by wwoutt, 2026-12-23: settings of widget 27 (energy costs)
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -266,6 +267,11 @@ FIELDS = {
         {"name": "profile", "label": N_("Temperature profile"), "kind": "fanProfile"},
         {"name": "curve", "label": N_("Curve"), "kind": "choice",
          "choices": [{"value": "fans", "name": N_("Fans")}, {"value": "pump", "name": N_("Pump")}]},
+    ],
+    "xeneon-energy": [
+        DATA_COLOR, HEADER, {"name": "deviceId", "label": N_("Power supply"), "kind": "psuDevice"},
+        {"name": "pricePerKwh", "label": N_("Price per kWh"), "kind": "float", "min": 0, "max": 100},
+        {"name": "currency", "label": N_("Currency"), "kind": "text", "max": 8, "optional": True},
     ],
     "xeneon-psu-rails": [DATA_COLOR, HEADER, {"name": "deviceId", "label": N_("Power supply"), "kind": "psuDevice"}],
     "xeneon-aio": [

@@ -1,6 +1,7 @@
 # Tests for the own XENEON EDGE widgets: network, power, GPU details, processes, system, Home Assistant
 # Author: wwoutt (2026-11-11), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-12-23: a temporary energy meter (energy.py) for the kiosk
 #
 # Run: python3 -m unittest discover -s tests
 # Fake /proc files, a fake nvidia-smi line and the fake Home Assistant of fake_openlinkhub.py.
@@ -21,6 +22,12 @@ from PySide6.QtCore import QCoreApplication, QObject, Signal  # noqa: E402
 import fake_openlinkhub  # noqa: E402
 from quartercore import edge as e, edgelayout, homeassistant as ha, sensors  # noqa: E402
 from test_backend import wait  # noqa: E402
+
+
+def TEMP_ENERGY():
+    """An energy meter in a temporary folder, so tests never touch the real one."""
+    from quartercore.energy import EnergyMeter
+    return EnergyMeter(Path(tempfile.mkdtemp()) / "energy.json")
 
 NET = """Inter-|   Receive                                                |  Transmit
  face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
@@ -220,7 +227,7 @@ class HomeAssistantTest(unittest.TestCase):
         from test_edge import FakeMedia, FakeSensors
         backend = Backend(self.url)
         client = ha.HomeAssistant(FakeSettings(self.url, fake_openlinkhub.HA_TOKEN))
-        edge = e.Edge(backend, sensors=FakeSensors, media=FakeMedia(), home_assistant=client)
+        edge = e.Edge(backend, sensors=FakeSensors, media=FakeMedia(), home_assistant=client, energy=TEMP_ENERGY())
         settings = e.widget_settings(23, {"entities": "light.desk, switch.fan"})
         edge.set_items([{"key": "widget:23", "widgetId": 23, "template": "xeneon-ha-buttons", "settings": settings,
                          "x": 0, "y": 0, "w": 6, "h": 4}])
@@ -228,7 +235,7 @@ class HomeAssistantTest(unittest.TestCase):
         self.assertTrue(wait(lambda: (edge.data.get("widget:23") or {}).get("tiles", [{}])[0].get("name") == "Desk lamp"))
         edge.activateEntity("switch.fan")
         self.assertTrue(wait(lambda: edge.data["widget:23"]["tiles"][1]["on"]))
-        none = e.Edge(backend, sensors=FakeSensors, media=FakeMedia(), home_assistant=ha.HomeAssistant(FakeSettings()))
+        none = e.Edge(backend, sensors=FakeSensors, media=FakeMedia(), home_assistant=ha.HomeAssistant(FakeSettings()), energy=TEMP_ENERGY())
         self.assertIn("settings", none._home_assistant_view(settings)["message"])
         backend.system_timer.stop()
         backend.devices_timer.stop()

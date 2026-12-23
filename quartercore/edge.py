@@ -11,6 +11,7 @@
 # Modified by wwoutt, 2026-12-23: widget 24, the live fan curve of a temperature profile
 # Modified by wwoutt, 2026-12-23: widget 25, AIO liquid temperature and pump
 # Modified by wwoutt, 2026-12-23: widget 26, power supply rails
+# Modified by wwoutt, 2026-12-23: widget 27, energy costs (energy.py)
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -29,6 +30,7 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, QUrlQuery, Signal, S
 from PySide6.QtNetwork import QNetworkRequest
 
 from .batteries import other_batteries
+from .energy import EnergyMeter
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -102,6 +104,8 @@ WIDGET_DEFAULTS = {
          "deviceId": "", "warnAt": 40, "historyMinutes": 10, "unit": "°C"},
     26: {"name": "Power Supply Rails", "template": "xeneon-psu-rails", "headerText": "Power Supply",
          "dataColor": "#FFC107", "deviceId": ""},
+    27: {"name": "Energy Costs", "template": "xeneon-energy", "headerText": "Energy", "dataColor": "#FFC107",
+         "deviceId": "", "pricePerKwh": 0.30, "currency": "€"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -436,7 +440,24 @@ def liquid_temperature(devices):
 
 # ATX: the 12 V, 5 V and 3.3 V rails may differ 5 % from their nominal voltage
 RAIL_TOLERANCE = 0.05
-PSU_TEMPLATES = {"xeneon-power", "xeneon-psu-rails"}
+PSU_TEMPLATES = {"xeneon-power", "xeneon-psu-rails", "xeneon-energy"}
+
+
+def energy_view(available, totals, settings):
+    """Energy widget: kWh and cost of today, this week and this month."""
+    if not available and not any(totals.values()):
+        return {"available": False}
+    try:
+        price = float(settings.get("pricePerKwh") or 0)
+    except (TypeError, ValueError):
+        price = 0.0
+    currency = settings.get("currency") or ""
+    rows = []
+    for period in ("today", "week", "month"):
+        kwh = totals.get(period, 0.0)
+        rows.append({"period": period, "kwh": "%.2f kWh" % kwh,
+                     "cost": ("%s %.2f" % (currency, kwh * price)).strip() if price else ""})
+    return {"available": True, "rows": rows, "measuring": bool(available)}
 
 
 def nominal_volts(name):
@@ -694,7 +715,7 @@ class Edge(QObject):
     clockChanged = Signal()
     screenChanged = Signal()
 
-    def __init__(self, backend, parent=None, sensors=None, media=None, home_assistant=None):
+    def __init__(self, backend, parent=None, sensors=None, media=None, home_assistant=None, energy=None):
         super().__init__(parent or backend)
         from . import media as media_module, sensors as sensors_module
         self.backend = backend
@@ -707,6 +728,7 @@ class Edge(QObject):
         self._net_history = []
         self._power_history = []
         self._aio_history = []
+        self.energy = energy or EnergyMeter()
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -916,6 +938,8 @@ class Edge(QObject):
                 out[key] = system_view(raw.get("system"))
             elif t in HOME_ASSISTANT_TEMPLATES:
                 out[key] = self._home_assistant_view(s)
+            elif t == "xeneon-energy":
+                out[key] = energy_view(raw.get("power") is not None, self.energy.totals(), s)
             elif t == "xeneon-psu-rails":
                 out[key] = rails_view(raw.get("power"))
             elif t == "xeneon-aio":
@@ -1005,6 +1029,7 @@ class Edge(QObject):
             view = psu_view(device) if device else None
             self._raw["power"] = view
             if view is not None:
+                self.energy.add(view["power"])
                 keep = max(1, int(settings.get("historyMinutes") or 5)) * 30      # one sample every 2 s
                 self._power_history = (self._power_history + [view["power"]])[-keep:]
             self._rebuild()
