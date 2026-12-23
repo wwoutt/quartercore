@@ -3,6 +3,24 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.25.0 (2026-12-23)
+
+Five new kiosk widgets for the system and for gaming; none of them needs OpenLinkHub:
+
+- **Logins**: logins, sudo use and failed attempts of the last hours, from the
+  system log, with the newest lines.
+- **Kernel and drivers**: the running kernel and the driver of every graphics
+  card (NVIDIA open or closed module, AMD, Intel), with a notice when a newer
+  NVIDIA driver is installed and a restart is needed.
+- **FPS**: frames per second of the running game, average, 1 % low and a graph.
+- **Frame times**: the time per frame, average, worst, the number of spikes and a graph.
+  Both read MangoHud's log files: turn on its log with `output_folder`,
+  `autostart_log=1` and `log_interval=100` in `~/.config/MangoHud/MangoHud.conf`.
+- **Steam**: the game being played with this session's time and the total play
+  time, or else the game played last.
+
+Fixed: the CPU power graph (0.23) showed a full area instead of the watts over time.
+
 ## 0.24.0 (2026-12-23)
 
 Five more kiosk widgets about the computer; none of them needs OpenLinkHub:

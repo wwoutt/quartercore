@@ -126,6 +126,9 @@ not audited by an independent developer.
   - **More system widgets** (0.24): pending **updates** (rpm-ostree, dnf, apt,
     pacman, zypper and Flatpak), **containers** (podman or docker),
     **motherboard temperatures**, **voltages** and **errors in the system log**.
+  - **System and gaming widgets** (0.25): **logins and sudo**, the **kernel
+    and graphics drivers**, **FPS** and **frame times** of the running game
+    (from MangoHud's log) and the **Steam** game you play with its play time.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
