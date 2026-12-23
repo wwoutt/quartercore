@@ -123,6 +123,9 @@ not audited by an independent developer.
   - **System widgets** (0.23): **CPU power** (RAPL), **disk health** (SMART
     through UDisks2, no root), **disk activity**, **swap and zram**, and the
     state of the **systemd services** you choose.
+  - **More system widgets** (0.24): pending **updates** (rpm-ostree, dnf, apt,
+    pacman, zypper and Flatpak), **containers** (podman or docker),
+    **motherboard temperatures**, **voltages** and **errors in the system log**.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

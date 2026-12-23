@@ -3,6 +3,24 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.24.0 (2026-12-23)
+
+Five more kiosk widgets about the computer; none of them needs OpenLinkHub:
+
+- **Updates**: how many updates wait, for the system (rpm-ostree, dnf, apt,
+  pacman's `checkupdates` or zypper, whichever the computer has) and for
+  Flatpak. Checks every 6 hours by default; you can choose. On image-based
+  Fedora (Bazzite, Silverblue) each check starts rpm-ostree, which may log one
+  harmless error about image metadata.
+- **Containers**: your podman (or docker) containers, running ones first;
+  red when one stopped with an error.
+- **Board temperatures**: motherboard, chipset, VRM and memory sensors, as
+  lm-sensors sees them; red from a temperature you choose.
+- **Voltages**: every voltage the sensors report (Vcore, 12 V and so on).
+  Many boards need a sensor driver such as it87 or nct6775 for these.
+- **System log errors**: how many errors the system log got in the last hours,
+  by program, and the newest ones.
+
 ## 0.23.0 (2026-12-23)
 
 Five new kiosk widgets about the computer itself; none of them needs OpenLinkHub:
