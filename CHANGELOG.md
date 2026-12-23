@@ -3,6 +3,21 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.22.0 (2026-12-23)
+
+Five new kiosk widgets for cooling and the processor:
+
+- **Fan grid**: a small tile per fan or pump with its speed, filled by how fast
+  it turns; a stopped fan turns red. All devices, or one you choose.
+- **Temperature sensors**: every temperature of the devices in a row, red from
+  a temperature you choose.
+- **Firmware**: the firmware version of every device OpenLinkHub knows.
+  (OpenLinkHub doesn't say when a newer firmware exists, so there is no update notice.)
+- **CPU cores**: a bar per core with its load, red from 90 %. Read from
+  `/proc/stat`, also without OpenLinkHub.
+- **CPU clocks**: a bar per core with its clock speed, from cpufreq or
+  `/proc/cpuinfo`, also without OpenLinkHub.
+
 ## 0.21.0 (2026-12-23)
 
 Five new kiosk widgets for the peripherals:

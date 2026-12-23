@@ -117,6 +117,9 @@ not audited by an independent developer.
     **microphone** (big and red when muted, a tap mutes; PipeWire or PulseAudio,
     any microphone), a **battery alert** that turns red with the devices to
     charge, and **quiet mode**: one tap puts all fans and pumps on a quiet profile.
+  - **Cooling and processor widgets** (0.22): a **fan grid** with a tile per
+    fan, all **temperature sensors** in a row, the **firmware** of every
+    device, and a bar per **CPU core** for its load or its **clock speed**.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
