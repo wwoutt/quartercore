@@ -2,7 +2,7 @@
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-12: running average and step of the GPU load gauge
-# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25)
+# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25), power supply rails (26)
 #
 # Run: python3 -m unittest discover -s tests
 
@@ -29,9 +29,9 @@ from test_backend import wait  # noqa: E402
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-25, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 26)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 25)
+        # The 16 of OpenLinkHub and Quartercore's own 17-26, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 27)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 26)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -210,6 +210,26 @@ class FanCurveTest(unittest.TestCase):
         self.assertEqual(e.profile_temperature(e.SENSOR_CPU_GPU, 50, 60, devices), 60)
         self.assertEqual(e.profile_temperature(e.SENSOR_CPU_GPU, None, None, devices), None)
         self.assertIsNone(e.profile_temperature(10, 50, 60, devices))   # power supply: not read here
+
+
+class RailsTest(unittest.TestCase):
+    def test_nominal_volts(self):
+        self.assertEqual([e.nominal_volts(n) for n in ("12V Rail", "5V Rail", "3.3V Rail", "3,3 V", "Fan")],
+                         [12.0, 5.0, 3.3, 3.3, None])
+
+    def test_view(self):
+        from quartercore.backend import psu_view
+        psu = psu_view({
+            "product": "HX1500i", "devices": {
+                "5": {"channelId": 5, "name": "12V Rail", "volts": 12.15, "amps": 7.25, "watts": 82, "HasVolts": True},
+                "6": {"channelId": 6, "name": "5V Rail", "volts": 4.70, "amps": 2, "watts": 10, "HasVolts": True}}})
+        v = e.rails_view(psu)
+        rows = {r["name"]: r for r in v["rows"]}
+        self.assertEqual((rows["12V Rail"]["volts"], rows["12V Rail"]["deviation"], rows["12V Rail"]["warning"]),
+                         ("12.15 V", "+1.3 %", False))
+        self.assertTrue(rows["5V Rail"]["warning"])                   # 4.70 V is 6 % low
+        self.assertAlmostEqual(rows["12V Rail"]["share"], 82 / 92)
+        self.assertFalse(e.rails_view(None)["available"])
 
 
 class AioTest(unittest.TestCase):

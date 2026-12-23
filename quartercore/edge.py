@@ -10,6 +10,7 @@
 #   and only moves for a change of GPU_LOAD_STEP points or more
 # Modified by wwoutt, 2026-12-23: widget 24, the live fan curve of a temperature profile
 # Modified by wwoutt, 2026-12-23: widget 25, AIO liquid temperature and pump
+# Modified by wwoutt, 2026-12-23: widget 26, power supply rails
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -99,6 +100,8 @@ WIDGET_DEFAULTS = {
          "profile": "Normal", "curve": "fans"},
     25: {"name": "AIO Cooler", "template": "xeneon-aio", "headerText": "AIO", "dataColor": "#38bdf8",
          "deviceId": "", "warnAt": 40, "historyMinutes": 10, "unit": "°C"},
+    26: {"name": "Power Supply Rails", "template": "xeneon-psu-rails", "headerText": "Power Supply",
+         "dataColor": "#FFC107", "deviceId": ""},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -429,6 +432,43 @@ def liquid_temperature(devices):
     """The AIO liquid temperature, None without an AIO."""
     aio = find_aio(devices)
     return aio[1] if aio else None
+
+
+# ATX: the 12 V, 5 V and 3.3 V rails may differ 5 % from their nominal voltage
+RAIL_TOLERANCE = 0.05
+PSU_TEMPLATES = {"xeneon-power", "xeneon-psu-rails"}
+
+
+def nominal_volts(name):
+    """The nominal voltage in a rail name ("12V Rail" -> 12.0, "3.3V Rail" -> 3.3), None if none."""
+    import re
+    match = re.search(r"(\d+(?:[.,]\d+)?)\s*V\b", name or "")
+    return float(match.group(1).replace(",", ".")) if match else None
+
+
+def rails_view(psu):
+    """Power supply rails: voltage, current and power, with a warning outside the ATX tolerance."""
+    if not psu:
+        return {"available": False}
+    rails = psu.get("rails") or []
+    total = sum(r.get("watts") or 0 for r in rails) or 1
+    rows = []
+    for r in rails:
+        volts, nominal = r.get("volts"), nominal_volts(r.get("name"))
+        off = (volts - nominal) / nominal if volts is not None and nominal else None
+        rows.append({"name": r.get("name") or "",
+                     "volts": "%.2f V" % volts if volts is not None else "–",
+                     "amps": "%.1f A" % r["amps"] if r.get("amps") is not None else "–",
+                     "watts": "%.0f W" % r["watts"] if r.get("watts") is not None else "–",
+                     "share": (r.get("watts") or 0) / total,
+                     "deviation": "%+.1f %%" % (off * 100) if off is not None else "",
+                     "warning": off is not None and abs(off) > RAIL_TOLERANCE})
+    fans = psu.get("fans") or []
+    temps = psu.get("temperatures") or []
+    return {"available": True, "product": psu.get("product") or "", "rows": rows,
+            "temperature": temps[0]["value"] if temps else "",
+            "fan": "%d RPM" % fans[0]["rpm"] if fans else "",
+            "inputVoltage": "%.0f V" % psu["inputVoltage"] if psu.get("inputVoltage") else ""}
 
 
 def aio_view(aio, history, settings):
@@ -876,6 +916,8 @@ class Edge(QObject):
                 out[key] = system_view(raw.get("system"))
             elif t in HOME_ASSISTANT_TEMPLATES:
                 out[key] = self._home_assistant_view(s)
+            elif t == "xeneon-psu-rails":
+                out[key] = rails_view(raw.get("power"))
             elif t == "xeneon-aio":
                 out[key] = aio_view(find_aio(raw.get("devices"), s.get("deviceId") or ""), self._aio_history, s)
             elif t == "xeneon-fan-curve":
@@ -904,8 +946,10 @@ class Edge(QObject):
                 self._net_history = (self._net_history + [rate])[-keep:]
         if "xeneon-gpu-details" in templates and "gpu" not in {n for t in templates for n in NEEDS.get(t, [])}:
             self.gpu.refresh()
-        if "xeneon-power" in templates and self._ticks % 2 == 0:
-            s = next(i["settings"] for i in items if i["template"] == "xeneon-power")
+        if templates & PSU_TEMPLATES and self._ticks % 2 == 0:
+            # The power widget's settings first: they also set how much history it keeps
+            s = next((i["settings"] for i in items if i["template"] == "xeneon-power"), None) \
+                or next(i["settings"] for i in items if i["template"] in PSU_TEMPLATES)
             serial = s.get("deviceId") or next((d["serial"] for d in self.backend.devices if d.get("page") == "psu"), "")
             if serial:
                 self.api.get("/api/devices/" + serial, self._power_done(s))

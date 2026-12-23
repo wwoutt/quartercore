@@ -533,5 +533,7 @@
   "Device (empty: find it)": "Apparaat (leeg: zelf zoeken)",
   "Warn from (°C)": "Waarschuwen vanaf (°C)",
   "No AIO cooler found": "Geen AIO-koeler gevonden",
-  "liquid": "vloeistof"
+  "liquid": "vloeistof",
+  "Power Supply Rails": "Voedingsrails",
+  "in %1": "in %1"
 }
