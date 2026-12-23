@@ -12,6 +12,7 @@
 # Modified by wwoutt, 2026-12-23: widget 25, AIO liquid temperature and pump
 # Modified by wwoutt, 2026-12-23: widget 26, power supply rails
 # Modified by wwoutt, 2026-12-23: widget 27, energy costs (energy.py)
+# Modified by wwoutt, 2026-12-23: widget 28, RGB effects for all devices at once
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -106,6 +107,8 @@ WIDGET_DEFAULTS = {
          "dataColor": "#FFC107", "deviceId": ""},
     27: {"name": "Energy Costs", "template": "xeneon-energy", "headerText": "Energy", "dataColor": "#FFC107",
          "deviceId": "", "pricePerKwh": 0.30, "currency": "€"},
+    28: {"name": "RGB Effects", "template": "xeneon-rgb-effects", "headerText": "Lighting", "dataColor": "#38bdf8",
+         "effects": ""},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -443,6 +446,43 @@ RAIL_TOLERANCE = 0.05
 PSU_TEMPLATES = {"xeneon-power", "xeneon-psu-rails", "xeneon-energy"}
 
 
+RGB_REFRESH = 15        # seconds between reading the devices' effects
+# Effects that are not a look of their own: shown last in the widget
+RGB_LAST = ("off",)
+
+
+def rgb_device(device):
+    """The effects of one device (/api/devices/<serial>) and its current one, None without RGB."""
+    modes = [m for m in device.get("RGBModes") or [] if m]
+    if not modes:
+        return None
+    channels = [c for c in (device.get("devices") or {}).values() if c.get("rgb")]
+    current = channels[0]["rgb"] if channels else (device.get("DeviceProfile") or {}).get("RGBProfile") or ""
+    return {"modes": modes, "current": current, "hub": bool(device.get("devices")),
+            "product": device.get("product") or ""}
+
+
+def rgb_effects_view(devices, settings, chosen=""):
+    """RGB effects widget: one button per effect any device has (or the chosen ones)."""
+    if devices is None:
+        return {"available": False, "reason": "noOpenLinkHub"}
+    if not devices:
+        return {"available": False, "reason": "noDevices"}
+    every = []
+    for d in devices.values():
+        for m in d["modes"]:
+            if m not in every:
+                every.append(m)
+    wanted = [w.strip() for w in str(settings.get("effects") or "").split(",") if w.strip()]
+    names = [w for w in wanted if w in every] if wanted else \
+        sorted(every, key=lambda m: (m in RGB_LAST, m))
+    currents = [d["current"] for d in devices.values() if d["current"]]
+    active = chosen or (max(set(currents), key=currents.count) if currents else "")
+    return {"available": True, "active": active, "count": len(devices),
+            "effects": [{"name": m, "label": m[:1].upper() + m[1:],
+                         "devices": sum(1 for d in devices.values() if m in d["modes"])} for m in names]}
+
+
 def energy_view(available, totals, settings):
     """Energy widget: kWh and cost of today, this week and this month."""
     if not available and not any(totals.values()):
@@ -729,6 +769,7 @@ class Edge(QObject):
         self._power_history = []
         self._aio_history = []
         self.energy = energy or EnergyMeter()
+        self._rgb_chosen = ""
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -938,6 +979,12 @@ class Edge(QObject):
                 out[key] = system_view(raw.get("system"))
             elif t in HOME_ASSISTANT_TEMPLATES:
                 out[key] = self._home_assistant_view(s)
+            elif t == "xeneon-rgb-effects":
+                if "rgbDevices" in raw:
+                    out[key] = rgb_effects_view(raw["rgbDevices"], s, self._rgb_chosen)
+                else:
+                    # Not read yet: say nothing while OpenLinkHub may still be connecting
+                    out[key] = {"available": False, "reason": "noOpenLinkHub" if self._ticks > 10 else "loading"}
             elif t == "xeneon-energy":
                 out[key] = energy_view(raw.get("power") is not None, self.energy.totals(), s)
             elif t == "xeneon-psu-rails":
@@ -985,6 +1032,8 @@ class Edge(QObject):
                                                                                  int(s.get("count") or 5))
         if "xeneon-battery-status" in templates and self._ticks % 10 == 0:
             self._raw["otherBatteries"] = other_batteries()
+        if "xeneon-rgb-effects" in templates and (self._ticks % RGB_REFRESH == 0 or "rgbDevices" not in self._raw):
+            self._refresh_rgb()
         if "xeneon-aio" in templates and self._ticks % 2 == 0:
             s = next(i["settings"] for i in items if i["template"] == "xeneon-aio")
             aio = find_aio(self._raw.get("devices"), s.get("deviceId") or "")
@@ -1002,6 +1051,49 @@ class Edge(QObject):
             if time.time() - self._ha_at >= every:
                 self._ha_at = time.time()
                 self.home_assistant.refresh()
+
+    def _refresh_rgb(self):
+        """The effects of every device OpenLinkHub knows."""
+        serials = [d["serial"] for d in self.backend.devices]
+        if not self.backend.connected:
+            if "rgbDevices" in self._raw:
+                self._raw["rgbDevices"] = None
+            return
+        if not serials and "rgbDevices" not in self._raw:
+            return      # the device list comes a moment after connecting
+        found = {}
+        waiting = set(serials)
+
+        def one(serial):
+            def done(ok, data, error):
+                device = rgb_device((data or {}).get("device") or {}) if ok else None
+                if device is not None:
+                    found[serial] = device
+                waiting.discard(serial)
+                if not waiting:
+                    self._raw["rgbDevices"] = found
+                    self._rebuild()
+            return done
+        if not serials:
+            self._raw["rgbDevices"] = {}
+        for serial in serials:
+            self.api.get("/api/devices/" + serial, one(serial))
+
+    @Slot(str)
+    def setRgbEffect(self, effect):
+        """A tap on an effect: every device that has it, on all its RGB channels."""
+        devices = self._raw.get("rgbDevices") or {}
+        self._rgb_chosen = effect
+        for serial, d in devices.items():
+            if effect not in d["modes"]:
+                continue
+            if d["hub"]:
+                self.backend.setHubRgbProfile(serial, effect)
+            else:
+                self.api.post("/api/color", {"deviceId": serial, "channelId": 0, "profile": effect},
+                              lambda ok, data, error: ok or self.backend.notify.emit(
+                                  str((data or {}).get("message") or error), False))
+        self._rebuild()
 
     def _refresh_fan_curves(self, names):
         """Temperature profiles and the curves of the chosen ones, from OpenLinkHub."""

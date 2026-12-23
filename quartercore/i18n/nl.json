@@ -542,5 +542,9 @@
   "This week": "Deze week",
   "This month": "Deze maand",
   "Counted while Quartercore runs": "Geteld terwijl Quartercore draait",
-  "Not measuring now: no data from the power supply": "Meet nu niet: geen gegevens van de voeding"
+  "Not measuring now: no data from the power supply": "Meet nu niet: geen gegevens van de voeding",
+  "RGB Effects": "RGB-effecten",
+  "Effects, comma separated (empty: all)": "Effecten, gescheiden door komma's (leeg: alle)",
+  "No devices with RGB lighting found": "Geen apparaten met RGB-verlichting gevonden",
+  "RGB lighting needs OpenLinkHub": "RGB-verlichting heeft OpenLinkHub nodig"
 }

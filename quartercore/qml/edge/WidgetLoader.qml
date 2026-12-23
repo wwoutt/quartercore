@@ -6,6 +6,7 @@
 // Modified by wwoutt, 2026-12-23: widget 25, AIO
 // Modified by wwoutt, 2026-12-23: widget 26, power supply rails
 // Modified by wwoutt, 2026-12-23: widget 27, energy costs
+// Modified by wwoutt, 2026-12-23: widget 28, RGB effects
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -39,6 +40,7 @@ Loader {
     Component { id: aio; AioWidget { widget: loader.widget; info: loader.info } }
     Component { id: psuRails; PsuRailsWidget { widget: loader.widget; info: loader.info } }
     Component { id: energy; EnergyWidget { widget: loader.widget; info: loader.info } }
+    Component { id: rgbEffects; RgbEffectsWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -50,6 +52,7 @@ Loader {
         "xeneon-network": network, "xeneon-power": power, "xeneon-gpu-details": gpuDetails,
         "xeneon-homeassistant": homeAssistant, "xeneon-ha-buttons": homeAssistant,
         "xeneon-processes": processes, "xeneon-system": system,
-        "xeneon-fan-curve": fanCurve, "xeneon-aio": aio, "xeneon-psu-rails": psuRails, "xeneon-energy": energy
+        "xeneon-fan-curve": fanCurve, "xeneon-aio": aio, "xeneon-psu-rails": psuRails, "xeneon-energy": energy,
+        "xeneon-rgb-effects": rgbEffects
     })[widget.template] || null
 }

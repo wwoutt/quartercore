@@ -2,7 +2,7 @@
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-12: running average and step of the GPU load gauge
-# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25), power supply rails (26), energy costs (27)
+# Modified by wwoutt, 2026-12-23: fan curve widget (24), AIO widget (25), power supply rails (26), energy costs (27), RGB effects (28)
 #
 # Run: python3 -m unittest discover -s tests
 
@@ -35,9 +35,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-27, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 28)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 27)
+        # The 16 of OpenLinkHub and Quartercore's own 17-28, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 29)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 28)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -216,6 +216,28 @@ class FanCurveTest(unittest.TestCase):
         self.assertEqual(e.profile_temperature(e.SENSOR_CPU_GPU, 50, 60, devices), 60)
         self.assertEqual(e.profile_temperature(e.SENSOR_CPU_GPU, None, None, devices), None)
         self.assertIsNone(e.profile_temperature(10, 50, 60, devices))   # power supply: not read here
+
+
+class RgbEffectsTest(unittest.TestCase):
+    hub = rgb = None
+
+    def setUp(self):
+        self.hub = e.rgb_device(fake_openlinkhub.HUB)
+        self.keyboard = {"modes": ["keyboard", "rainbow", "static", "off"], "current": "keyboard", "hub": False,
+                         "product": "K100"}
+
+    def test_device(self):
+        self.assertEqual((self.hub["modes"], self.hub["current"], self.hub["hub"]), (["static", "rainbow"], "static", True))
+        self.assertIsNone(e.rgb_device({"product": "HX1500i"}))
+
+    def test_view(self):
+        v = e.rgb_effects_view({"HUB1": self.hub, "KB1": self.keyboard}, {})
+        self.assertEqual([x["name"] for x in v["effects"]], ["keyboard", "rainbow", "static", "off"])
+        self.assertEqual({x["name"]: x["devices"] for x in v["effects"]}["rainbow"], 2)
+        chosen = e.rgb_effects_view({"HUB1": self.hub, "KB1": self.keyboard}, {"effects": "static, nope,rainbow"}, "rainbow")
+        self.assertEqual(([x["name"] for x in chosen["effects"]], chosen["active"]), (["static", "rainbow"], "rainbow"))
+        self.assertEqual(e.rgb_effects_view(None, {})["reason"], "noOpenLinkHub")
+        self.assertEqual(e.rgb_effects_view({}, {})["reason"], "noDevices")
 
 
 class EnergyTest(unittest.TestCase):
@@ -451,6 +473,23 @@ class EdgeTest(unittest.TestCase):
         self.editor.refreshChoices()
         self.assertTrue(wait(lambda: "Normal" in [c["value"] for c in self.editor.choices("fanProfile", "")]))
         self.assertNotIn("aioCriticalTemperature", [c["value"] for c in self.editor.choices("fanProfile", "")])
+
+    def test_rgb_effects_widget(self):
+        self.start(1)
+        self.backend.refresh()
+        self.backend.refreshDevices()
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11 and self.backend.devices and self.backend.connected))
+        self.editor.setHidden("widget:9", True)
+        self.editor.add(28)
+        self.editor.save()
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: "rainbow" in [x["name"] for x in self.data(28).get("effects", [])]))
+        self.edge.setRgbEffect("rainbow")
+        self.assertEqual(self.data(28)["active"], "rainbow")
+        self.assertTrue(wait(lambda: self.state.keyboard["DeviceProfile"]["RGBProfile"] == "rainbow"))
+        hub = lambda: [r for r in self.state.requests if r[1] == "/api/color" and r[2].get("deviceId") == "HUB1"]
+        self.assertTrue(wait(lambda: len(hub()) == 2))                 # both RGB channels, not the probe
+        self.assertEqual({r[2]["profile"] for r in hub()}, {"rainbow"})
 
     def test_second_set(self):
         self.start(2)
