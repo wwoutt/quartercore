@@ -112,6 +112,11 @@ not audited by an independent developer.
     and kept in `~/.config/Quartercore/energy.json`) and **RGB effects**: one tap
     sets an effect on every device that has it. Each one says so when the
     hardware or OpenLinkHub isn't there, so they can be added on any computer.
+  - **Peripheral widgets** (0.21): one **RGB brightness** slider for all
+    devices, the **headset** (battery, sidetone and its profiles), the
+    **microphone** (big and red when muted, a tap mutes; PipeWire or PulseAudio,
+    any microphone), a **battery alert** that turns red with the devices to
+    charge, and **quiet mode**: one tap puts all fans and pumps on a quiet profile.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

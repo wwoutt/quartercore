@@ -3,6 +3,21 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.21.0 (2026-12-23)
+
+Five new kiosk widgets for the peripherals:
+
+- **RGB brightness**: one big slider for the brightness of every device that has one.
+- **Headset**: battery, sidetone on/off and its level, and a button per headset
+  profile. Finds the headset by itself.
+- **Microphone**: shows big and red when the default microphone is muted; a tap
+  mutes or unmutes it. Works with PipeWire (`wpctl`) or PulseAudio (`pactl`),
+  any microphone, also without OpenLinkHub.
+- **Battery alert**: calm while all batteries are fine, red with the devices
+  below a level you choose (charging devices don't count).
+- **Quiet mode**: one tap puts every fan and pump on a quiet profile, another
+  tap back to the normal one.
+
 ## 0.20.0 (2026-12-23)
 
 The first release. Everything up to here (device pages, temperature profiles,
