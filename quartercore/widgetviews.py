@@ -3,11 +3,13 @@
 # License: GPL-3.0 or later
 #
 # Pure functions, kept out of edge.py so that file doesn't keep growing:
-# RGB brightness (29), headset (30), microphone (31), battery alert (32), quiet mode (33).
+# RGB brightness (29), headset (30), microphone (31), battery alert (32), quiet mode (33),
+# fan grid (34), temperature sensors (35), firmware (36), CPU cores (37), CPU clocks (38).
 
 import os
 import re
 import shutil
+from pathlib import Path
 import subprocess
 
 
@@ -153,3 +155,142 @@ def quiet_view(devices, settings):
     return {"available": True, "quiet": bool(every) and all(p == quiet for p in every),
             "quietProfile": quiet, "normalProfile": settings.get("normalProfile") or "Normal",
             "current": max(set(every), key=every.count) if every else ""}
+
+
+# --- fan grid (34) and temperature sensors (35), from /api/stats/devices ---
+
+def _number(text):
+    match = re.search(r"-?[0-9]+(?:\.[0-9]+)?", str(text or ""))
+    return float(match.group(0)) if match else None
+
+
+def _channels(devices, serial=""):
+    """(device serial, channel, sensor) of all devices, or of the chosen one, in a fixed order."""
+    for key, d in sorted((devices or {}).items()):
+        if serial and key != serial:
+            continue
+        for channel, sensor in sorted((d.get("Devices") or {}).items(), key=lambda kv: int(kv[0]) if kv[0].isdigit() else 0):
+            yield key, channel, sensor
+
+
+def fan_grid_view(devices, settings):
+    if devices is None:
+        return {"available": False, "reason": "noOpenLinkHub"}
+    try:
+        maximum = max(1, int(settings.get("max") or 3000))
+    except (TypeError, ValueError):
+        maximum = 3000
+    fans = []
+    for _serial, _channel, sensor in _channels(devices, settings.get("deviceId") or ""):
+        rpm = _number(sensor.get("Speed"))
+        if rpm is None:
+            continue
+        fans.append({"name": sensor.get("Device") or "", "rpm": "%d" % round(rpm),
+                     "fill": max(0.0, min(1.0, rpm / maximum)), "stopped": rpm <= 0})
+    if not fans:
+        return {"available": False, "reason": "noDevices"}
+    return {"available": True, "fans": fans}
+
+
+def sensors_view(devices, settings, convert=lambda c, unit: c):
+    """Every temperature of the devices; red from the warning temperature."""
+    if devices is None:
+        return {"available": False, "reason": "noOpenLinkHub"}
+    unit = settings.get("unit") or "°C"
+    try:
+        warn = float(settings.get("warnAt") or 50)
+    except (TypeError, ValueError):
+        warn = 50.0
+    rows = []
+    for _serial, _channel, sensor in _channels(devices, settings.get("deviceId") or ""):
+        if not sensor.get("TemperatureString") or sensor.get("Temperature") is None:
+            continue
+        celsius = float(sensor["Temperature"])
+        rows.append({"name": sensor.get("Device") or "", "value": "%.1f" % convert(celsius, unit),
+                     "warn": celsius >= warn})
+    if not rows:
+        return {"available": False, "reason": "noDevices"}
+    return {"available": True, "unit": unit, "sensors": rows}
+
+
+# --- firmware (36), from the full device data ---
+
+def firmware_view(devices):
+    if devices is None:
+        return {"available": False, "reason": "noOpenLinkHub"}
+    rows = []
+    for serial, d in devices.items():
+        firmware = str(d.get("firmware") or "").strip()
+        rows.append({"name": d.get("product") or serial,
+                     "firmware": "" if firmware.lower() in ("", "n/a", "0", "0.0.0") else firmware})
+    if not rows:
+        return {"available": False, "reason": "noDevices"}
+    rows.sort(key=lambda r: r["name"].lower())
+    return {"available": True, "devices": rows}
+
+
+# --- CPU cores (37) and clocks (38), from /proc and /sys ---
+
+def _read(path):
+    try:
+        return Path(path).read_text()
+    except OSError:
+        return ""
+
+
+class CpuCores:
+    """Load per core since the previous call, from the cpuN lines of /proc/stat."""
+
+    def __init__(self, path="/proc/stat"):
+        self.path = path
+        self.previous = {}
+
+    def read(self):
+        loads = []
+        for line in _read(self.path).splitlines():
+            fields = line.split()
+            if not fields or not fields[0].startswith("cpu") or fields[0] == "cpu" or len(fields) < 8:
+                continue
+            values = [int(f) for f in fields[1:8]]
+            total, idle = sum(values), values[3] + values[4]
+            before = self.previous.get(fields[0])
+            self.previous[fields[0]] = (total, idle)
+            if before and total > before[0]:
+                loads.append(100.0 * (1 - (idle - before[1]) / (total - before[0])))
+            else:
+                loads.append(None)
+        if not loads or all(v is None for v in loads):
+            return [] if loads else None
+        return [max(0.0, min(100.0, v or 0.0)) for v in loads]
+
+
+def cpu_clocks(root="/sys/devices/system/cpu", cpuinfo="/proc/cpuinfo"):
+    """MHz per core: cpufreq when the kernel has it, else /proc/cpuinfo; None when neither is there."""
+    found = []
+    for folder in Path(root).glob("cpu[0-9]*"):
+        khz = _read(folder / "cpufreq" / "scaling_cur_freq").strip()
+        if khz.isdigit():
+            found.append((int(folder.name[3:]), int(khz) / 1000))
+    if found:
+        return [mhz for _cpu, mhz in sorted(found)]
+    mhz = [float(line.split(":")[1]) for line in _read(cpuinfo).splitlines()
+           if line.startswith("cpu MHz") and ":" in line]
+    return mhz or None
+
+
+def cores_view(loads):
+    if loads is None:
+        return {"available": False}
+    if not loads:
+        return {"available": True, "cores": [], "average": ""}    # the first reading has no difference yet
+    return {"available": True, "average": "%d %%" % round(sum(loads) / len(loads)),
+            "cores": [{"value": round(v), "fill": v / 100} for v in loads]}
+
+
+def clocks_view(mhz):
+    if not mhz:
+        return {"available": False}
+    top = max(mhz)
+    return {"available": True, "average": "%.2f GHz" % (sum(mhz) / len(mhz) / 1000),
+            "highest": "%.2f GHz" % (top / 1000),
+            "cores": [{"value": "%.1f" % (v / 1000), "fill": v / top if top else 0} for v in mhz]}

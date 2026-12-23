@@ -35,9 +35,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-33, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 34)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 33)
+        # The 16 of OpenLinkHub and Quartercore's own 17-38, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 39)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 38)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -519,6 +519,23 @@ class EdgeTest(unittest.TestCase):
         speeds = lambda: [r[2] for r in self.state.requests if r[1] == "/api/speed" and r[2]["deviceId"] == "HUB1"]
         self.assertTrue(wait(lambda: len(speeds()) == 2))
         self.assertEqual({r["profile"] for r in speeds()}, {"Quiet"})
+
+    def test_widgets_34_to_38(self):
+        self.start(1)
+        self.backend.refresh()
+        self.backend.refreshDevices()
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11 and self.backend.devices and self.backend.connected))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget_id in (34, 35, 36, 37, 38):
+            self.editor.add(widget_id)
+        self.editor.save()
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(i).get("available") for i in (34, 35, 36))
+                             and "cores" in self.data(37)))
+        self.assertEqual(len(self.data(34)["fans"]), 2)
+        self.assertEqual(len(self.data(35)["sensors"]), 2)
+        self.assertIn({"name": "iCUE LINK System Hub", "firmware": "1.0"}, self.data(36)["devices"])
 
     def test_second_set(self):
         self.start(2)

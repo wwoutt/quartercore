@@ -573,5 +573,20 @@
   "Quiet": "Stil",
   "Quiet mode off": "Stille modus uit",
   "Tap for %1": "Tik voor %1",
-  "Now %1 · tap for %2": "Nu %1 · tik voor %2"
+  "Now %1 · tap for %2": "Nu %1 · tik voor %2",
+  "Fan Grid": "Ventilatorraster",
+  "Temperature Sensors": "Temperatuursensoren",
+  "Firmware": "Firmware",
+  "CPU Cores": "CPU-kernen",
+  "CPU Clocks": "CPU-kloksnelheid",
+  "Device (empty: all)": "Apparaat (leeg: alle)",
+  "Fan speeds need OpenLinkHub": "Ventilatorsnelheden hebben OpenLinkHub nodig",
+  "No temperature sensors found": "Geen temperatuursensoren gevonden",
+  "Device temperatures need OpenLinkHub": "Apparaattemperaturen hebben OpenLinkHub nodig",
+  "No devices found": "Geen apparaten gevonden",
+  "Firmware versions need OpenLinkHub": "Firmwareversies hebben OpenLinkHub nodig",
+  "The clock speeds can't be read on this computer": "De kloksnelheden zijn op deze computer niet te lezen",
+  "The core loads can't be read on this computer": "De belasting per kern is op deze computer niet te lezen",
+  "highest %1": "hoogste %1",
+  "%1 cores": "%1 kernen"
 }

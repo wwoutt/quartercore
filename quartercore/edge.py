@@ -15,6 +15,7 @@
 # Modified by wwoutt, 2026-12-23: widget 28, RGB effects for all devices at once
 # Modified by wwoutt, 2026-12-23: widgets 29-33 (views in widgetviews.py): RGB brightness, headset,
 #   microphone, battery alert, quiet mode
+# Modified by wwoutt, 2026-12-23: widgets 34-38: fan grid, temperature sensors, firmware, CPU cores, CPU clocks
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -121,6 +122,13 @@ WIDGET_DEFAULTS = {
          "limit": 20},
     33: {"name": "Quiet Mode", "template": "xeneon-quiet-mode", "headerText": "Fans", "dataColor": "#38bdf8",
          "quietProfile": "Quiet", "normalProfile": "Normal"},
+    34: {"name": "Fan Grid", "template": "xeneon-fan-grid", "headerText": "Fans", "dataColor": "#38bdf8",
+         "deviceId": "", "max": 3000},
+    35: {"name": "Temperature Sensors", "template": "xeneon-sensors", "headerText": "Temperatures",
+         "dataColor": "#FFC107", "deviceId": "", "unit": "°C", "warnAt": 50},
+    36: {"name": "Firmware", "template": "xeneon-firmware", "headerText": "Firmware", "dataColor": "#38bdf8"},
+    37: {"name": "CPU Cores", "template": "xeneon-cpu-cores", "headerText": "CPU cores", "dataColor": "#38bdf8"},
+    38: {"name": "CPU Clocks", "template": "xeneon-cpu-clocks", "headerText": "CPU clocks", "dataColor": "#a78bfa"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -166,9 +174,11 @@ NEEDS = {
     "xeneon-fan-curve": ["cpuTemp", "gpuTemp", "devices"],
     "xeneon-aio": ["devices"],
     "xeneon-battery-alert": ["systray"],
+    "xeneon-fan-grid": ["devices"], "xeneon-sensors": ["devices"],
 }
 # Widgets that need the full device data of OpenLinkHub (/api/devices/<serial>)
-FULL_DEVICE_TEMPLATES = {"xeneon-rgb-effects", "xeneon-rgb-brightness", "xeneon-headset", "xeneon-quiet-mode"}
+FULL_DEVICE_TEMPLATES = {"xeneon-rgb-effects", "xeneon-rgb-brightness", "xeneon-headset", "xeneon-quiet-mode",
+                         "xeneon-firmware"}
 # Temperature profile sensors (OpenLinkHub): CPU, GPU, liquid (AIO), CPU + GPU
 SENSOR_CPU, SENSOR_GPU, SENSOR_LIQUID, SENSOR_CPU_GPU = 0, 1, 2, 5
 FAN_CURVE_REFRESH = 10   # seconds between reloading the profile curves
@@ -788,6 +798,7 @@ class Edge(QObject):
         self._brightness_chosen = None
         self._brightness_at = 0.0
         self._microphone = None
+        self._cpu_cores = views.CpuCores()
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -1008,6 +1019,18 @@ class Edge(QObject):
                 out[key] = views.headset_widget_view(raw["fullDevices"], s)
             elif t == "xeneon-quiet-mode":
                 out[key] = views.quiet_view(raw["fullDevices"], s)
+            elif t == "xeneon-firmware":
+                out[key] = views.firmware_view(raw["fullDevices"])
+            elif t in ("xeneon-fan-grid", "xeneon-sensors") and self.backend.connected and "devices" not in raw:
+                out[key] = {"available": False, "reason": "loading"}
+            elif t == "xeneon-fan-grid":
+                out[key] = views.fan_grid_view(raw.get("devices") if self.backend.connected else None, s)
+            elif t == "xeneon-sensors":
+                out[key] = views.sensors_view(raw.get("devices") if self.backend.connected else None, s, to_unit)
+            elif t == "xeneon-cpu-cores":
+                out[key] = views.cores_view(raw.get("cpuCores"))
+            elif t == "xeneon-cpu-clocks":
+                out[key] = views.clocks_view(raw.get("cpuClocks"))
             elif t == "xeneon-microphone":
                 out[key] = views.microphone_view(raw.get("microphone"))
             elif t == "xeneon-battery-alert":
@@ -1062,6 +1085,10 @@ class Edge(QObject):
             self._raw["otherBatteries"] = other_batteries()
         if templates & FULL_DEVICE_TEMPLATES and (self._ticks % RGB_REFRESH == 0 or "fullDevices" not in self._raw):
             self._refresh_rgb()
+        if "xeneon-cpu-cores" in templates:
+            self._raw["cpuCores"] = self._cpu_cores.read()
+        if "xeneon-cpu-clocks" in templates:
+            self._raw["cpuClocks"] = views.cpu_clocks()
         if "xeneon-microphone" in templates and self._ticks % 2 == 0:
             if self._microphone is None:
                 self._microphone = views.Microphone()

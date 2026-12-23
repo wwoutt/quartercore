@@ -8,6 +8,7 @@
 // Modified by wwoutt, 2026-12-23: widget 27, energy costs
 // Modified by wwoutt, 2026-12-23: widget 28, RGB effects
 // Modified by wwoutt, 2026-12-23: widgets 29-33
+// Modified by wwoutt, 2026-12-23: widgets 34-38
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -47,6 +48,11 @@ Loader {
     Component { id: microphone; MicrophoneWidget { widget: loader.widget; info: loader.info } }
     Component { id: batteryAlert; BatteryAlertWidget { widget: loader.widget; info: loader.info } }
     Component { id: quietMode; QuietModeWidget { widget: loader.widget; info: loader.info } }
+    Component { id: fanGrid; FanGridWidget { widget: loader.widget; info: loader.info } }
+    Component { id: sensorRow; SensorsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: firmware; FirmwareWidget { widget: loader.widget; info: loader.info } }
+    Component { id: cpuCores; CoreBarsWidget { widget: loader.widget; info: loader.info; clocks: false } }
+    Component { id: cpuClocks; CoreBarsWidget { widget: loader.widget; info: loader.info; clocks: true } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -61,6 +67,8 @@ Loader {
         "xeneon-fan-curve": fanCurve, "xeneon-aio": aio, "xeneon-psu-rails": psuRails, "xeneon-energy": energy,
         "xeneon-rgb-effects": rgbEffects,
         "xeneon-rgb-brightness": rgbBrightness, "xeneon-headset": headsetWidget,
-        "xeneon-microphone": microphone, "xeneon-battery-alert": batteryAlert, "xeneon-quiet-mode": quietMode
+        "xeneon-microphone": microphone, "xeneon-battery-alert": batteryAlert, "xeneon-quiet-mode": quietMode,
+        "xeneon-fan-grid": fanGrid, "xeneon-sensors": sensorRow, "xeneon-firmware": firmware,
+        "xeneon-cpu-cores": cpuCores, "xeneon-cpu-clocks": cpuClocks
     })[widget.template] || null
 }

@@ -1,4 +1,4 @@
-# Tests for the kiosk widgets 29-33 (quartercore/widgetviews.py)
+# Tests for the kiosk widgets 29-38 (quartercore/widgetviews.py)
 # Author: wwoutt (2026-12-23), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 #
@@ -95,6 +95,66 @@ class QuietTest(unittest.TestCase):
                 c["profile"] = "Quiet"
         self.assertTrue(v.quiet_view(d, {})["quiet"])
         self.assertEqual(v.quiet_view({"PSU1": d["PSU1"]}, {})["reason"], "noDevices")
+
+
+class FanGridAndSensorsTest(unittest.TestCase):
+    def test_fan_grid(self):
+        view = v.fan_grid_view(fake_openlinkhub.STATS_DEVICES, {"max": 2400})
+        self.assertEqual([(f["name"], f["rpm"], f["fill"]) for f in view["fans"]],
+                         [("iCUE LINK RX RGB", "700", 700 / 2400), ("iCUE LINK TITAN 360", "2400", 1.0)])
+        self.assertEqual(v.fan_grid_view({}, {})["reason"], "noDevices")
+        self.assertEqual(v.fan_grid_view(None, {})["reason"], "noOpenLinkHub")
+        stopped = {"H": {"Devices": {"1": {"Device": "Fan", "Speed": "0 RPM"}}}}
+        self.assertTrue(v.fan_grid_view(stopped, {})["fans"][0]["stopped"])
+
+    def test_sensors(self):
+        view = v.sensors_view(fake_openlinkhub.STATS_DEVICES, {"warnAt": 28})
+        self.assertEqual([(r["name"], r["value"], r["warn"]) for r in view["sensors"]],
+                         [("iCUE LINK TITAN 360", "26.5", False), ("Temperature probe", "30.0", True)])
+        f = v.sensors_view(fake_openlinkhub.STATS_DEVICES, {"unit": "°F"}, lambda c, u: c * 9 / 5 + 32)
+        self.assertEqual((f["unit"], f["sensors"][1]["value"]), ("°F", "86.0"))
+        self.assertEqual(v.sensors_view({"X": {"Devices": {}}}, {})["reason"], "noDevices")
+
+
+class FirmwareTest(unittest.TestCase):
+    def test_versions(self):
+        view = v.firmware_view(devices())
+        names = [r["name"] for r in view["devices"]]
+        self.assertEqual(names, sorted(names, key=str.lower))
+        self.assertIn({"name": "HS80 MAX WIRELESS", "firmware": ""}, view["devices"])
+        self.assertIn({"name": "iCUE LINK System Hub", "firmware": "1.0"}, view["devices"])
+        self.assertEqual(v.firmware_view({})["reason"], "noDevices")
+
+
+class CpuCoresTest(unittest.TestCase):
+    def test_loads_per_core(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            stat = Path(folder) / "stat"
+            stat.write_text("cpu 0 0 0 0 0 0 0\ncpu0 10 0 0 90 0 0 0\ncpu1 0 0 0 100 0 0 0\nintr 5\n")
+            cores = v.CpuCores(str(stat))
+            self.assertEqual(cores.read(), [])           # no difference yet
+            stat.write_text("cpu 0 0 0 0 0 0 0\ncpu0 60 0 0 140 0 0 0\ncpu1 100 0 0 100 0 0 0\n")
+            self.assertEqual(cores.read(), [50.0, 100.0])
+            view = v.cores_view([50.0, 100.0])
+            self.assertEqual((view["average"], view["cores"][1]["value"]), ("75 %", 100))
+        self.assertIsNone(v.CpuCores("/does/not/exist").read())
+        self.assertFalse(v.cores_view(None)["available"])
+
+    def test_clocks(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            for cpu, khz in ((0, 3000000), (1, 4500000), (10, 800000)):
+                path = Path(folder) / ("cpu%d" % cpu) / "cpufreq"
+                path.mkdir(parents=True)
+                (path / "scaling_cur_freq").write_text("%d\n" % khz)
+            self.assertEqual(v.cpu_clocks(folder, "/nope"), [3000.0, 4500.0, 800.0])
+            info = Path(folder) / "cpuinfo"
+            info.write_text("processor : 0\ncpu MHz\t\t: 2100.5\nprocessor : 1\ncpu MHz\t\t: 3900.0\n")
+            self.assertEqual(v.cpu_clocks(folder + "/empty", str(info)), [2100.5, 3900.0])
+        self.assertIsNone(v.cpu_clocks("/nope", "/nope"))
+        view = v.clocks_view([3000.0, 4500.0])
+        self.assertEqual((view["average"], view["highest"], view["cores"][0]["value"]), ("3.75 GHz", "4.50 GHz", "3.0"))
 
 
 if __name__ == "__main__":
