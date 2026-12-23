@@ -13,6 +13,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 49-53
 # Modified by wwoutt, 2026-12-23: settings of widgets 54-58 (secret: shown as dots in the editor)
 # Modified by wwoutt, 2026-12-23: settings of widgets 59-63
+# Modified by wwoutt, 2026-12-23: settings of widgets 64-68
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -346,6 +347,25 @@ FIELDS = {
         {"name": "gameName", "label": N_("Name (empty: from Steam)"), "kind": "text", "max": 80, "optional": True},
         {"name": "releaseDate", "label": N_("Date YYYY-MM-DD (empty: from Steam)"), "kind": "text", "max": 10,
          "optional": True}],
+    "xeneon-wishlist": [
+        DATA_COLOR, HEADER,
+        {"name": "minDiscount", "label": N_("Lowest discount (%)"), "kind": "int", "min": 1, "max": 100},
+        {"name": "steamId", "label": N_("SteamID64 (empty: find it)"), "kind": "text", "max": 20, "optional": True}],
+    "xeneon-controllers": [DATA_COLOR, HEADER],
+    "xeneon-tasks": [
+        DATA_COLOR, HEADER,
+        {"name": "listEntity", "label": N_("Home Assistant to-do list (empty: own list)"), "kind": "text", "max": 255,
+         "optional": True}],
+    "xeneon-pomodoro": [
+        DATA_COLOR, HEADER,
+        {"name": "workMinutes", "label": N_("Work (minutes)"), "kind": "int", "min": 1, "max": 180},
+        {"name": "breakMinutes", "label": N_("Break (minutes)"), "kind": "int", "min": 1, "max": 60},
+        {"name": "longBreakMinutes", "label": N_("Long break (minutes)"), "kind": "int", "min": 1, "max": 120},
+        {"name": "rounds", "label": N_("Rounds before a long break"), "kind": "int", "min": 1, "max": 12},
+        {"name": "autoStart", "label": N_("Start the next period by itself"), "kind": "bool"}],
+    "xeneon-timers": [
+        DATA_COLOR, HEADER,
+        {"name": "presets", "label": N_("Timer buttons (minutes, separated by commas)"), "kind": "text", "max": 60}],
     "xeneon-recorder": [
         DATA_COLOR, HEADER,
         {"name": "obsUrl", "label": N_("OBS WebSocket address"), "kind": "text", "max": 200},

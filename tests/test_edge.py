@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -35,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-63, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 64)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 63)
+        # The 16 of OpenLinkHub and Quartercore's own 17-68, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 69)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 68)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -569,6 +570,35 @@ class EdgeTest(unittest.TestCase):
         self.assertTrue(wait(lambda: all(self.data(i).get("reason") != "loading" and "available" in self.data(i)
                                          for i in (44, 45, 46, 47, 48)), 15000))
         self.assertEqual(self.data(44)["rows"], [{"name": "Flatpak", "count": 0, "image": False}])
+
+    def test_desk_widgets_66_to_68(self):
+        from quartercore import deskwidgets as desk
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        self.edge._local_tasks = desk.LocalTasks(Path(self.tmp.name) / "tasks.json")
+        sent = []
+        desk_notify, desk.desktop_notify = desk.desktop_notify, lambda *a: sent.append(a)
+        self.addCleanup(setattr, desk, "desktop_notify", desk_notify)
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget in (66, 67, 68):
+            self.editor.add(widget)
+        self.editor.save()
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: self.data(66).get("available") and self.data(68).get("available")))
+        key = next(i["key"] for i in self.edge._all() if i["template"] == "xeneon-tasks")
+        self.edge.addTask(key, "Water plants")
+        task = self.data(66)["tasks"][0]
+        self.assertEqual(task["summary"], "Water plants")
+        self.edge.toggleTask(key, task["uid"], False)
+        self.assertTrue(self.data(66)["tasks"][0]["done"])
+        self.edge.pomodoroToggle()
+        self.assertTrue(self.data(67)["running"])
+        self.edge._pomodoro.ends = time.time() - 1          # the work period is over
+        self.assertTrue(wait(lambda: self.data(67)["phase"] == "short" and sent))
+        self.edge.addTimer(1.0)
+        self.assertEqual(self.data(68)["presets"], [1, 5, 10, 25])
+        self.assertEqual(len(self.data(68)["timers"]), 1)
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

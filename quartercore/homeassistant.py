@@ -2,6 +2,7 @@
 # Author: wwoutt (2026-11-11), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-11: per tile a status entity and own rules (state -> colour and text)
+# Modified by wwoutt, 2026-12-23: to-do lists (todo.get_items, add_item, update_item, remove_item)
 #
 # Uses Home Assistant's REST API (GET /api/states, POST /api/services/<domain>/<service>)
 # with a long-lived access token the user makes in their Home Assistant profile.
@@ -268,6 +269,35 @@ class HomeAssistant(QObject):
                 self._set_status(error)
             self.refresh()
         reply.finished.connect(lambda: self._finish(reply, done))
+
+    def todo_items(self, entity_id, done):
+        """The items of a to-do list: done(items or None, error)."""
+        if not self.configured:
+            done(None, "noHa")
+            return
+        body = json.dumps({"entity_id": entity_id}).encode()
+        reply = self.manager.post(self._request("/api/services/todo/get_items?return_response"), body)
+
+        def finished(data, error):
+            if error:
+                done(None, error)
+                return
+            answer = (data or {}).get("service_response") or {}
+            done(list((answer.get(entity_id) or {}).get("items") or []), "")
+        reply.finished.connect(lambda: self._finish(reply, finished))
+
+    def todo_change(self, service, data, done=None):
+        """todo.add_item, update_item or remove_item; done() afterwards."""
+        if not self.configured or service not in ("add_item", "update_item", "remove_item"):
+            return
+        reply = self.manager.post(self._request("/api/services/todo/" + service), json.dumps(data).encode())
+
+        def finished(answer, error):
+            if error:
+                self._set_status(error)
+            if done:
+                done()
+        reply.finished.connect(lambda: self._finish(reply, finished))
 
     @Slot(result="QVariantList")
     def entities(self):

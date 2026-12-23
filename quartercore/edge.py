@@ -26,6 +26,8 @@
 #   game mode, recording
 # Modified by wwoutt, 2026-12-23: widgets 59-63 (onlinewidgets.py): ping, Discord voice, Twitch,
 #   achievements, release countdown
+# Modified by wwoutt, 2026-12-23: widgets 64-68 (deskwidgets.py): wishlist deals, controllers, tasks,
+#   Pomodoro, stopwatch and timers
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -42,7 +44,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from PySide6.QtCore import Property, QObject, QTimer, QUrl, QUrlQuery, Signal, Slot
+from PySide6.QtCore import Property, QLocale, QObject, QTimer, QUrl, QUrlQuery, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtNetwork import QNetworkRequest
 
@@ -54,6 +56,7 @@ from . import hostwidgets as host
 from . import gamewidgets as game
 from . import playwidgets as play
 from . import onlinewidgets as online
+from . import deskwidgets as desk
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -190,6 +193,16 @@ WIDGET_DEFAULTS = {
          "dataColor": "#facc15", "apiKey": "", "steamId": ""},
     63: {"name": "Release Countdown", "template": "xeneon-release", "headerText": "Release",
          "dataColor": "#fb923c", "appId": "", "gameName": "", "releaseDate": ""},
+    64: {"name": "Wishlist Deals", "template": "xeneon-wishlist", "headerText": "Wishlist deals",
+         "dataColor": "#4ade80", "minDiscount": 1, "steamId": ""},
+    65: {"name": "Controllers", "template": "xeneon-controllers", "headerText": "Controllers",
+         "dataColor": "#38bdf8"},
+    66: {"name": "Tasks", "template": "xeneon-tasks", "headerText": "Tasks", "dataColor": "#a3e635",
+         "listEntity": ""},
+    67: {"name": "Pomodoro", "template": "xeneon-pomodoro", "headerText": "Pomodoro", "dataColor": "#f87171",
+         "workMinutes": 25, "breakMinutes": 5, "longBreakMinutes": 15, "rounds": 4, "autoStart": True},
+    68: {"name": "Stopwatch and Timers", "template": "xeneon-timers", "headerText": "Timers",
+         "dataColor": "#fbbf24", "presets": "1, 5, 10, 25"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -880,6 +893,10 @@ class Edge(QObject):
         self._game_mode = None
         self._obs = None
         self._pings = {}
+        self._wishlist = desk.Wishlist()
+        self._local_tasks = desk.LocalTasks()
+        self._pomodoro = desk.Pomodoro()
+        self._clocks = desk.Clocks()
         self._discord = online.Discord()
         self._twitch = online.Twitch()
         self._achievements = online.Achievements()
@@ -1173,6 +1190,21 @@ class Edge(QObject):
                 out[key] = online.achievements_view(raw.get(t))
             elif t == "xeneon-release":
                 out[key] = online.countdown_view(s, raw.get(key + ":release"))
+            elif t == "xeneon-wishlist":
+                out[key] = desk.wishlist_view(raw.get(key + ":wishlist"), int(s.get("minDiscount") or 1))
+            elif t == "xeneon-controllers":
+                out[key] = desk.controllers_view(raw.get("controllers") or [])
+            elif t == "xeneon-tasks":
+                entity = (s.get("listEntity") or "").strip()
+                if entity:
+                    found = raw.get(key + ":tasks")
+                    out[key] = desk.tasks_view(*(found if found else (None, entity)))
+                else:
+                    out[key] = desk.tasks_view(self._local_tasks.items(), "local")
+            elif t == "xeneon-pomodoro":
+                out[key] = self._pomodoro.view(s)
+            elif t == "xeneon-timers":
+                out[key] = self._clocks.view(desk.minute_list(s.get("presets")))
             elif t == "xeneon-board-temps":
                 out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
             elif t == "xeneon-voltages":
@@ -1290,6 +1322,7 @@ class Edge(QObject):
         elif self._obs is not None:
             self._obs.close()
         self._tick_online(items, templates)
+        self._tick_desk(items, templates)
         if "xeneon-logins" in templates and (self._ticks % 60 == 0 or "xeneon-logins" not in self._raw):
             hours = max(1, min(168, int(next(i["settings"] for i in items
                                              if i["template"] == "xeneon-logins").get("hours") or 24)))
@@ -1359,6 +1392,123 @@ class Edge(QObject):
                 return self._achievements.read(key, steam_id or play.own_steam_id(game.steam_root()),
                                                (game_now or {}).get("app"), (game_now or {}).get("name", ""))
             self._background("xeneon-achievements", read)
+
+    def _tick_desk(self, items, templates):
+        """Widgets 64-68."""
+        for item in items:
+            t, s, key = item["template"], item["settings"], item["key"]
+            if t == "xeneon-wishlist" and (self._ticks % 3600 == 0 or key + ":wishlist" not in self._raw):
+                steam_id = (s.get("steamId") or "").strip()
+                country = (QLocale.system().name().split("_") + ["US"])[1]
+                self._background(key + ":wishlist", lambda i=steam_id, c=country: self._wishlist.read(
+                    i or play.own_steam_id(game.steam_root()), c))
+            elif t == "xeneon-tasks" and (s.get("listEntity") or "").strip() and (
+                    self._ticks % 15 == 0 or key + ":tasks" not in self._raw):
+                self._read_ha_tasks(key, s["listEntity"].strip())
+            elif t == "xeneon-pomodoro":
+                ended = self._pomodoro.tick(s)
+                if ended:
+                    desk.desktop_notify(self.tr("Pomodoro"), self.tr("Time for a break") if ended == "work"
+                                        else self.tr("Back to work"))
+        if "xeneon-controllers" in templates and (self._ticks % 5 == 0 or "controllers" not in self._raw):
+            self._raw["controllers"] = desk.controllers()
+        if "xeneon-timers" in templates:
+            for timer in self._clocks.tick():
+                desk.desktop_notify(self.tr("Timer"), self.tr("%1 minutes are over").replace(
+                    "%1", "%g" % timer["minutes"]))
+
+    def _read_ha_tasks(self, key, entity):
+        ha = self.home_assistant
+        if ha is None or not ha.configured:
+            self._raw[key + ":tasks"] = (None, entity, "noHa")
+            return
+
+        def done(items, error):
+            self._raw[key + ":tasks"] = (items, entity, "haError" if error else "")
+            self._rebuild()
+        ha.todo_items(entity, done)
+
+    def _task_source(self, key):
+        item = next((i for i in self._all() if i["key"] == key), None)
+        return ((item or {}).get("settings") or {}).get("listEntity", "").strip()
+
+    @Slot(str, str, bool)
+    def toggleTask(self, key, uid, done):
+        entity = self._task_source(key)
+        if entity and self.home_assistant is not None:
+            self.home_assistant.todo_change("update_item", {
+                "entity_id": entity, "item": uid, "status": "needs_action" if done else "completed"},
+                lambda: self._read_ha_tasks(key, entity))
+        elif not entity:
+            self._local_tasks.toggle(uid)
+        self._rebuild()
+
+    @Slot(str, str)
+    def addTask(self, key, text):
+        text = " ".join(str(text).split())[:200]
+        if not text:
+            return
+        entity = self._task_source(key)
+        if entity and self.home_assistant is not None:
+            self.home_assistant.todo_change("add_item", {"entity_id": entity, "item": text},
+                                            lambda: self._read_ha_tasks(key, entity))
+        elif not entity:
+            self._local_tasks.add(text)
+        self._rebuild()
+
+    @Slot(str, str)
+    def removeTask(self, key, uid):
+        entity = self._task_source(key)
+        if entity and self.home_assistant is not None:
+            self.home_assistant.todo_change("remove_item", {"entity_id": entity, "item": uid},
+                                            lambda: self._read_ha_tasks(key, entity))
+        elif not entity:
+            self._local_tasks.remove(uid)
+        self._rebuild()
+
+    def _pomodoro_settings(self):
+        item = next((i for i in self._all() if i["template"] == "xeneon-pomodoro"), None)
+        return item["settings"] if item else {}
+
+    @Slot()
+    def pomodoroToggle(self):
+        self._pomodoro.toggle(self._pomodoro_settings())
+        self._rebuild()
+
+    @Slot()
+    def pomodoroSkip(self):
+        self._pomodoro.skip(self._pomodoro_settings())
+        self._rebuild()
+
+    @Slot()
+    def pomodoroReset(self):
+        self._pomodoro.reset()
+        self._rebuild()
+
+    @Slot()
+    def stopwatchToggle(self):
+        self._clocks.toggle_stopwatch()
+        self._rebuild()
+
+    @Slot()
+    def stopwatchLap(self):
+        self._clocks.lap()
+        self._rebuild()
+
+    @Slot()
+    def stopwatchReset(self):
+        self._clocks.reset_stopwatch()
+        self._rebuild()
+
+    @Slot(float)
+    def addTimer(self, minutes):
+        self._clocks.add_timer(minutes)
+        self._rebuild()
+
+    @Slot(str)
+    def removeTimer(self, timer_id):
+        self._clocks.remove_timer(timer_id)
+        self._rebuild()
 
     @Slot(bool, bool)
     def setDiscordVoice(self, mute, deaf):

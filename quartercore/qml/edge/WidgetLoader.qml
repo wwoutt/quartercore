@@ -14,6 +14,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 49-53
 // Modified by wwoutt, 2026-12-23: widgets 54-58
 // Modified by wwoutt, 2026-12-23: widgets 59-63
+// Modified by wwoutt, 2026-12-23: widgets 64-68
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -83,6 +84,11 @@ Loader {
     Component { id: twitch; TwitchWidget { widget: loader.widget; info: loader.info } }
     Component { id: achievements; AchievementsWidget { widget: loader.widget; info: loader.info } }
     Component { id: release; ReleaseWidget { widget: loader.widget; info: loader.info } }
+    Component { id: wishlist; WishlistWidget { widget: loader.widget; info: loader.info } }
+    Component { id: controllers; ControllersWidget { widget: loader.widget; info: loader.info } }
+    Component { id: tasks; TasksWidget { widget: loader.widget; info: loader.info } }
+    Component { id: pomodoro; PomodoroWidget { widget: loader.widget; info: loader.info } }
+    Component { id: timers; TimersWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -109,6 +115,8 @@ Loader {
         "xeneon-steam-launcher": steamLauncher, "xeneon-steam-friends": steamFriends,
         "xeneon-power-profile": powerProfile, "xeneon-game-mode": gameMode, "xeneon-recorder": recorder,
         "xeneon-ping": ping, "xeneon-discord": discord, "xeneon-twitch": twitch,
-        "xeneon-achievements": achievements, "xeneon-release": release
+        "xeneon-achievements": achievements, "xeneon-release": release,
+        "xeneon-wishlist": wishlist, "xeneon-controllers": controllers, "xeneon-tasks": tasks,
+        "xeneon-pomodoro": pomodoro, "xeneon-timers": timers
     })[widget.template] || null
 }
