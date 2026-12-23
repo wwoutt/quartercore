@@ -91,15 +91,21 @@ class CpuPower:
         return {"domains": domains, "total": total}
 
 
+def scaled(values):
+    """Values 0-1 for MiniGraph, relative to the highest one."""
+    top = max(values, default=0)
+    return [v / top for v in values] if top > 0 else [0.0 for _ in values]
+
+
 def cpu_power_view(reading, history):
     if reading is None:
         return {"available": False, "reason": "noRapl"}
     if reading == "noAccess":
         return {"available": False, "reason": "noAccess"}
     if not reading:
-        return {"available": True, "watts": "…", "parts": [], "history": list(history)}
+        return {"available": True, "watts": "…", "parts": [], "history": scaled(history)}
     names = {"package-0": "Package", "core": "Cores", "uncore": "Graphics", "dram": "Memory", "psys": "Platform"}
-    return {"available": True, "watts": "%.0f W" % reading["total"], "history": list(history),
+    return {"available": True, "watts": "%.0f W" % reading["total"], "history": scaled(history),
             "parts": [{"name": names.get(n, n), "watts": "%.1f W" % w} for n, w in reading["domains"]
                       if n != "package-0" and not n.startswith("package")]}
 

@@ -48,6 +48,7 @@ class CpuPowerTest(unittest.TestCase):
         self.energy("intel-rapl:0:0", 70_000_000)        # +60 J
         reading = power.read()
         self.assertEqual(reading["total"], 50.0)          # only the package counts in the total
+        self.assertEqual(s.cpu_power_view(reading, [25.0, 50.0])["history"], [0.5, 1.0])
         view = s.cpu_power_view(reading, [50.0])
         self.assertEqual((view["watts"], view["parts"]), ("50 W", [{"name": "Cores", "watts": "30.0 W"}]))
 

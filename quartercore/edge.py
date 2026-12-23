@@ -20,6 +20,8 @@
 #   swap and zram, services
 # Modified by wwoutt, 2026-12-23: widgets 44-48 (hostwidgets.py): updates, containers, board temperatures,
 #   voltages, system log errors
+# Modified by wwoutt, 2026-12-23: widgets 49-53 (gamewidgets.py): logins, kernel and drivers, FPS,
+#   frame times, Steam
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -43,6 +45,7 @@ from .energy import EnergyMeter
 from . import widgetviews as views
 from . import systemwidgets as system
 from . import hostwidgets as host
+from . import gamewidgets as game
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -152,6 +155,13 @@ WIDGET_DEFAULTS = {
     47: {"name": "Voltages", "template": "xeneon-voltages", "headerText": "Voltages", "dataColor": "#38bdf8"},
     48: {"name": "System Log Errors", "template": "xeneon-journal", "headerText": "Log errors", "dataColor": "#f87171",
          "hours": 1},
+    49: {"name": "Logins", "template": "xeneon-logins", "headerText": "Logins", "dataColor": "#38bdf8", "hours": 24},
+    50: {"name": "Kernel and Drivers", "template": "xeneon-kernel", "headerText": "Kernel", "dataColor": "#4ade80"},
+    51: {"name": "FPS", "template": "xeneon-fps", "headerText": "FPS", "dataColor": "#4ade80", "logFolder": "",
+         "seconds": 60},
+    52: {"name": "Frame Times", "template": "xeneon-frametime", "headerText": "Frame times", "dataColor": "#38bdf8",
+         "logFolder": ""},
+    53: {"name": "Steam", "template": "xeneon-steam", "headerText": "Steam", "dataColor": "#38bdf8"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -833,6 +843,9 @@ class Edge(QObject):
         self._updates_checked = ""
         self._containers = host.Containers()
         self._journal = host.JournalErrors()
+        self._logins = game.Logins()
+        self._mangohud = game.MangoHud()
+        self._steam = game.Steam()
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -1086,6 +1099,18 @@ class Edge(QObject):
                 out[key] = host.containers_view(raw[t])
             elif t == "xeneon-journal":
                 out[key] = host.journal_view(raw[t], int(s.get("hours") or 1))
+            elif t in ("xeneon-logins", "xeneon-kernel", "xeneon-steam") and t not in raw:
+                out[key] = {"available": False, "reason": "loading"}
+            elif t == "xeneon-logins":
+                out[key] = game.logins_view(raw[t], int(s.get("hours") or 24))
+            elif t == "xeneon-kernel":
+                out[key] = game.kernel_view(game.kernel_release(), raw[t])
+            elif t == "xeneon-steam":
+                out[key] = game.steam_view(raw[t])
+            elif t in ("xeneon-fps", "xeneon-frametime"):
+                found = raw.get("mangohud")
+                out[key] = game.fps_view(found, max(10, int(s.get("seconds") or 60) * 10)) if t == "xeneon-fps" \
+                    else game.frametime_view(found)
             elif t == "xeneon-board-temps":
                 out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
             elif t == "xeneon-voltages":
@@ -1175,6 +1200,19 @@ class Edge(QObject):
             hours = max(1, min(48, int(next(i["settings"] for i in items
                                             if i["template"] == "xeneon-journal").get("hours") or 1)))
             self._background("xeneon-journal", lambda: self._journal.read(hours))
+        if templates & {"xeneon-fps", "xeneon-frametime"}:
+            folder = next(i["settings"].get("logFolder") for i in items
+                          if i["template"] in ("xeneon-fps", "xeneon-frametime"))
+            self._raw["mangohud"] = self._mangohud.read(os.path.expanduser(folder) if folder
+                                                        else game.mangohud_folder())
+        if "xeneon-logins" in templates and (self._ticks % 60 == 0 or "xeneon-logins" not in self._raw):
+            hours = max(1, min(168, int(next(i["settings"] for i in items
+                                             if i["template"] == "xeneon-logins").get("hours") or 24)))
+            self._background("xeneon-logins", lambda: self._logins.read(hours))
+        if "xeneon-kernel" in templates and (self._ticks % 300 == 0 or "xeneon-kernel" not in self._raw):
+            self._background("xeneon-kernel", game.gpu_drivers)
+        if "xeneon-steam" in templates and (self._ticks % 5 == 0 or "xeneon-steam" not in self._raw):
+            self._background("xeneon-steam", self._steam.read)
         if templates & {"xeneon-board-temps", "xeneon-voltages"} and self._ticks % 2 == 0:
             self._raw["boardTemps"] = host.board_temperatures()
             self._raw["voltages"] = host.voltages()

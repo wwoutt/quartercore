@@ -11,6 +11,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 34-38
 // Modified by wwoutt, 2026-12-23: widgets 39-43
 // Modified by wwoutt, 2026-12-23: widgets 44-48
+// Modified by wwoutt, 2026-12-23: widgets 49-53
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -65,6 +66,11 @@ Loader {
     Component { id: boardTemps; BoardTempsWidget { widget: loader.widget; info: loader.info } }
     Component { id: voltagesWidget; VoltagesWidget { widget: loader.widget; info: loader.info } }
     Component { id: journal; JournalWidget { widget: loader.widget; info: loader.info } }
+    Component { id: logins; LoginsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: kernel; KernelWidget { widget: loader.widget; info: loader.info } }
+    Component { id: fps; GameGraphWidget { widget: loader.widget; info: loader.info; frametimes: false } }
+    Component { id: frametime; GameGraphWidget { widget: loader.widget; info: loader.info; frametimes: true } }
+    Component { id: steam; SteamWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -85,6 +91,8 @@ Loader {
         "xeneon-cpu-power": cpuPower, "xeneon-disk-health": diskHealth, "xeneon-disk-activity": diskActivity,
         "xeneon-swap": swapWidget, "xeneon-services": services,
         "xeneon-updates": updates, "xeneon-containers": containers, "xeneon-board-temps": boardTemps,
-        "xeneon-voltages": voltagesWidget, "xeneon-journal": journal
+        "xeneon-voltages": voltagesWidget, "xeneon-journal": journal,
+        "xeneon-logins": logins, "xeneon-kernel": kernel, "xeneon-fps": fps, "xeneon-frametime": frametime,
+        "xeneon-steam": steam
     })[widget.template] || null
 }
