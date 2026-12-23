@@ -8,6 +8,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widget 28 (RGB effects)
 # Modified by wwoutt, 2026-12-23: settings of widgets 29-33
 # Modified by wwoutt, 2026-12-23: settings of widgets 34-38
+# Modified by wwoutt, 2026-12-23: settings of widgets 39-43
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -279,6 +280,15 @@ FIELDS = {
     "xeneon-firmware": [DATA_COLOR, HEADER],
     "xeneon-cpu-cores": [DATA_COLOR, HEADER],
     "xeneon-cpu-clocks": [DATA_COLOR, HEADER],
+    "xeneon-cpu-power": [
+        DATA_COLOR, HEADER,
+        {"name": "historySeconds", "label": N_("Seconds in the graph"), "kind": "int", "min": 10, "max": 600}],
+    "xeneon-disk-health": [DATA_COLOR, HEADER],
+    "xeneon-disk-activity": [DATA_COLOR, HEADER],
+    "xeneon-swap": [DATA_COLOR, HEADER],
+    "xeneon-services": [
+        DATA_COLOR, HEADER,
+        {"name": "services", "label": N_("Services (comma separated)"), "kind": "text", "max": 400}],
     "xeneon-headset": [DATA_COLOR, HEADER, dict(DEVICE, kind="profileDevice", label=N_("Device (empty: find it)"))],
     "xeneon-microphone": [DATA_COLOR, HEADER],
     "xeneon-battery-alert": [

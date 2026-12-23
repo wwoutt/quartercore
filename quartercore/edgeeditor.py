@@ -40,7 +40,8 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 23: N_("Home Assistant Buttons"), 24: N_("Fan Curve"), 25: N_("AIO Cooler"), 26: N_("Power Supply Rails"), 27: N_("Energy Costs"), 28: N_("RGB Effects"), 29: N_("RGB Brightness"),
                 30: N_("Headset"), 31: N_("Microphone"), 32: N_("Battery Alert"), 33: N_("Quiet Mode"),
                 34: N_("Fan Grid"), 35: N_("Temperature Sensors"), 36: N_("Firmware"), 37: N_("CPU Cores"),
-                38: N_("CPU Clocks")}
+                38: N_("CPU Clocks"), 39: N_("CPU Power"), 40: N_("Disk Health"), 41: N_("Disk Activity"),
+                42: N_("Swap"), 43: N_("Services")}
 WATCH_INTERVAL_MS = 3000
 
 

@@ -35,9 +35,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-38, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 39)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 38)
+        # The 16 of OpenLinkHub and Quartercore's own 17-43, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 44)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 43)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -536,6 +536,22 @@ class EdgeTest(unittest.TestCase):
         self.assertEqual(len(self.data(34)["fans"]), 2)
         self.assertEqual(len(self.data(35)["sensors"]), 2)
         self.assertIn({"name": "iCUE LINK System Hub", "firmware": "1.0"}, self.data(36)["devices"])
+
+    def test_widgets_39_to_43(self):
+        # Read-only: /proc, /sys, UDisks2 and systemctl of the computer running the tests
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget_id in (39, 40, 41, 42, 43):
+            self.editor.add(widget_id)
+        self.editor.save()
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(i).get("reason") != "loading" for i in (40, 43))
+                             and "available" in self.data(41) and "available" in self.data(42), 15000))
+        self.assertIn("available", self.data(39))
+        if self.data(43)["available"]:
+            self.assertEqual([r["name"] for r in self.data(43)["services"]], ["OpenLinkHub", "quartercore-core"])
 
     def test_second_set(self):
         self.start(2)

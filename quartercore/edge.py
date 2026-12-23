@@ -16,6 +16,8 @@
 # Modified by wwoutt, 2026-12-23: widgets 29-33 (views in widgetviews.py): RGB brightness, headset,
 #   microphone, battery alert, quiet mode
 # Modified by wwoutt, 2026-12-23: widgets 34-38: fan grid, temperature sensors, firmware, CPU cores, CPU clocks
+# Modified by wwoutt, 2026-12-23: widgets 39-43 (systemwidgets.py): CPU power, disk health, disk activity,
+#   swap and zram, services
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -27,6 +29,7 @@
 import copy
 import json
 import os
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -36,6 +39,7 @@ from PySide6.QtNetwork import QNetworkRequest
 from .batteries import other_batteries
 from .energy import EnergyMeter
 from . import widgetviews as views
+from . import systemwidgets as system
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -129,6 +133,14 @@ WIDGET_DEFAULTS = {
     36: {"name": "Firmware", "template": "xeneon-firmware", "headerText": "Firmware", "dataColor": "#38bdf8"},
     37: {"name": "CPU Cores", "template": "xeneon-cpu-cores", "headerText": "CPU cores", "dataColor": "#38bdf8"},
     38: {"name": "CPU Clocks", "template": "xeneon-cpu-clocks", "headerText": "CPU clocks", "dataColor": "#a78bfa"},
+    39: {"name": "CPU Power", "template": "xeneon-cpu-power", "headerText": "CPU power", "dataColor": "#FFC107",
+         "historySeconds": 60},
+    40: {"name": "Disk Health", "template": "xeneon-disk-health", "headerText": "Disk health", "dataColor": "#4ade80"},
+    41: {"name": "Disk Activity", "template": "xeneon-disk-activity", "headerText": "Disk activity",
+         "dataColor": "#38bdf8"},
+    42: {"name": "Swap", "template": "xeneon-swap", "headerText": "Swap", "dataColor": "#a78bfa"},
+    43: {"name": "Services", "template": "xeneon-services", "headerText": "Services", "dataColor": "#4ade80",
+         "services": "OpenLinkHub, quartercore-core"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -799,6 +811,13 @@ class Edge(QObject):
         self._brightness_at = 0.0
         self._microphone = None
         self._cpu_cores = views.CpuCores()
+        self._cpu_power = system.CpuPower()
+        self._power_history = []
+        self._disk_activity = system.DiskActivity()
+        self._disk_models = system.disk_models()
+        self._udisks = system.UDisks()
+        self._services = system.Services()
+        self._busy = set()
         self._ha_at = 0
         self._items = []
         self._preview = []
@@ -1031,6 +1050,18 @@ class Edge(QObject):
                 out[key] = views.cores_view(raw.get("cpuCores"))
             elif t == "xeneon-cpu-clocks":
                 out[key] = views.clocks_view(raw.get("cpuClocks"))
+            elif t == "xeneon-cpu-power":
+                out[key] = system.cpu_power_view(raw.get("cpuPower"), self._power_history)
+            elif t == "xeneon-disk-health":
+                out[key] = system.disk_health_view(raw["diskHealth"]) if "diskHealth" in raw \
+                    else {"available": False, "reason": "loading"}
+            elif t == "xeneon-disk-activity":
+                out[key] = system.disk_activity_view(raw.get("diskActivity"), self._disk_models)
+            elif t == "xeneon-swap":
+                out[key] = system.swap_view(raw.get("swap"))
+            elif t == "xeneon-services":
+                out[key] = system.services_view(raw["services"]) if "services" in raw \
+                    else {"available": False, "reason": "loading"}
             elif t == "xeneon-microphone":
                 out[key] = views.microphone_view(raw.get("microphone"))
             elif t == "xeneon-battery-alert":
@@ -1085,6 +1116,23 @@ class Edge(QObject):
             self._raw["otherBatteries"] = other_batteries()
         if templates & FULL_DEVICE_TEMPLATES and (self._ticks % RGB_REFRESH == 0 or "fullDevices" not in self._raw):
             self._refresh_rgb()
+        if "xeneon-cpu-power" in templates:
+            reading = self._cpu_power.read()
+            self._raw["cpuPower"] = reading
+            if isinstance(reading, dict) and reading:
+                s = next(i["settings"] for i in items if i["template"] == "xeneon-cpu-power")
+                keep = max(10, int(s.get("historySeconds") or 60))
+                self._power_history = (self._power_history + [round(reading["total"], 1)])[-keep:]
+        if "xeneon-disk-activity" in templates:
+            self._raw["diskActivity"] = self._disk_activity.read()
+        if "xeneon-swap" in templates and self._ticks % 2 == 0:
+            self._raw["swap"] = system.swap_info()
+        if "xeneon-disk-health" in templates and (self._ticks % 300 == 0 or "diskHealth" not in self._raw):
+            self._background("diskHealth", self._udisks.read)
+        if "xeneon-services" in templates and (self._ticks % 5 == 0 or "services" not in self._raw):
+            units = system.parse_units(next(i["settings"] for i in items
+                                            if i["template"] == "xeneon-services").get("services"))
+            self._background("services", lambda: self._services.read(units))
         if "xeneon-cpu-cores" in templates:
             self._raw["cpuCores"] = self._cpu_cores.read()
         if "xeneon-cpu-clocks" in templates:
@@ -1110,6 +1158,19 @@ class Edge(QObject):
             if time.time() - self._ha_at >= every:
                 self._ha_at = time.time()
                 self.home_assistant.refresh()
+
+    def _background(self, key, read):
+        """Runs a slow reader (D-Bus, systemctl) off the interface thread; the next tick shows the result."""
+        if key in self._busy:
+            return
+        self._busy.add(key)
+
+        def work():
+            try:
+                self._raw[key] = read()
+            finally:
+                self._busy.discard(key)
+        threading.Thread(target=work, daemon=True).start()
 
     def _set_full_devices(self, devices):
         """Full device data, and the RGB effects derived from it; None without OpenLinkHub."""
