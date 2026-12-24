@@ -49,7 +49,8 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 62: N_("Achievements"), 63: N_("Release Countdown"), 64: N_("Wishlist Deals"),
                 65: N_("Controllers"), 66: N_("Tasks"), 67: N_("Pomodoro"), 68: N_("Stopwatch and Timers"),
                 69: N_("Notepad"), 70: N_("Clipboard History"), 71: N_("Next Appointment"), 72: N_("Unread Mail"),
-                73: N_("World Clocks")}
+                73: N_("World Clocks"), 74: N_("Date and Week"), 75: N_("Countdown"), 76: N_("Today's Timeline"),
+                77: N_("Shortcut Buttons"), 78: N_("App Launcher")}
 WATCH_INTERVAL_MS = 3000
 
 

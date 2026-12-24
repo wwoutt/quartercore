@@ -30,6 +30,8 @@
 #   Pomodoro, stopwatch and timers
 # Modified by wwoutt, 2026-12-23: widgets 69-73 (notewidgets.py): notepad, clipboard history, next appointment,
 #   unread e-mail, world clocks
+# Modified by wwoutt, 2026-12-23: widgets 74-78 (launchwidgets.py): date and week, countdown, today's timeline,
+#   shortcut buttons, app launcher
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -60,6 +62,7 @@ from . import playwidgets as play
 from . import onlinewidgets as online
 from . import deskwidgets as desk
 from . import notewidgets as notes
+from . import launchwidgets as launch
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -215,6 +218,16 @@ WIDGET_DEFAULTS = {
          "imapHost": "", "imapPort": 993, "imapUser": "", "imapPassword": "", "folder": "INBOX"},
     73: {"name": "World Clocks", "template": "xeneon-world-clocks", "headerText": "World clocks",
          "dataColor": "#38bdf8", "zones": "Europe/London, America/New_York, Asia/Tokyo", "showSeconds": False},
+    74: {"name": "Date and Week", "template": "xeneon-date-week", "headerText": "Date", "dataColor": "#38bdf8"},
+    75: {"name": "Countdown", "template": "xeneon-countdown", "headerText": "Countdown", "dataColor": "#f472b6",
+         "title": "", "date": "", "time": "", "yearly": False},
+    76: {"name": "Today's Timeline", "template": "xeneon-timeline", "headerText": "Today", "dataColor": "#60a5fa",
+         "icsUrl": "", "calendarEntity": "", "firstHour": 8, "lastHour": 20},
+    77: {"name": "Shortcut Buttons", "template": "xeneon-shortcuts", "headerText": "Shortcuts",
+         "dataColor": "#a78bfa", "buttons": "Screenshot=kde:org_kde_spectacle_desktop/RectangularRegionScreenShot"
+                                            " | Overview=kde:kwin/Overview | Files=run:dolphin"},
+    78: {"name": "App Launcher", "template": "xeneon-launcher", "headerText": "Apps", "dataColor": "#38bdf8",
+         "apps": "org.kde.konsole, org.kde.dolphin, firefox, steam"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -911,6 +924,7 @@ class Edge(QObject):
         self._clip_items = []
         self._ics = notes.IcsCalendar()
         self._mailbox = notes.Mailbox()
+        self._key_tool = launch.key_tool()
         self._local_tasks = desk.LocalTasks()
         self._pomodoro = desk.Pomodoro()
         self._clocks = desk.Clocks()
@@ -1235,6 +1249,20 @@ class Edge(QObject):
                 out[key] = notes.mail_view(raw.get(key + ":mail"))
             elif t == "xeneon-world-clocks":
                 out[key] = notes.clocks_view(notes.zone_list(s.get("zones")), seconds=bool(s.get("showSeconds")))
+            elif t == "xeneon-date-week":
+                out[key] = launch.date_view()
+            elif t == "xeneon-countdown":
+                out[key] = launch.countdown_view(s)
+            elif t == "xeneon-timeline":
+                found = raw.get(key + ":calendar")
+                first, last = int(s.get("firstHour") or 8), int(s.get("lastHour") or 20)
+                out[key] = launch.timeline_view(found[0] if found else None, datetime.now().astimezone(),
+                                                min(first, last - 1), max(last, first + 1), found[1] if found else "")
+            elif t == "xeneon-shortcuts":
+                out[key] = launch.buttons_view(launch.parse_buttons(s.get("buttons")), self._key_tool)
+            elif t == "xeneon-launcher":
+                apps, missing = raw.get(key + ":apps") or ([], [])
+                out[key] = launch.launcher_view(apps, missing)
             elif t == "xeneon-board-temps":
                 out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
             elif t == "xeneon-voltages":
@@ -1449,10 +1477,15 @@ class Edge(QObject):
                     "%1", "%g" % timer["minutes"]))
 
     def _tick_notes(self, items):
-        """Widgets 71 and 72: the calendar every 10 minutes, the mailbox every 2."""
+        """Widgets 70-72 and 76-78: the calendars every 10 minutes, the mailbox every 2, the apps every minute."""
         for item in items:
             t, s, key = item["template"], item["settings"], item["key"]
-            if t == "xeneon-appointment" and (self._ticks % 600 == 0 or key + ":calendar" not in self._raw):
+            if t == "xeneon-launcher" and (self._ticks % 60 == 0 or key + ":apps" not in self._raw):
+                self._background(key + ":apps", lambda a=s.get("apps") or "": self._find_apps(a))
+            elif t == "xeneon-shortcuts" and self._ticks % 30 == 0:
+                self._key_tool = launch.key_tool()      # ydotoold may have started since
+            if t in ("xeneon-appointment", "xeneon-timeline") and (
+                    self._ticks % 600 == 0 or key + ":calendar" not in self._raw):
                 entity, url = (s.get("calendarEntity") or "").strip(), (s.get("icsUrl") or "").strip()
                 if entity:
                     self._read_ha_calendar(key, entity)
@@ -1465,6 +1498,46 @@ class Edge(QObject):
                            (s.get("imapUser") or "").strip(), s.get("imapPassword") or "",
                            (s.get("folder") or "INBOX").strip())
                 self._background(key + ":mail", lambda a=account: self._mailbox.read(*a))
+
+    @staticmethod
+    def _find_apps(text):
+        dirs = launch.application_dirs()
+        names = [n for n in re.split(r"[,\s]+", text) if n][:16]
+        found = [(n, launch.find_app(n, dirs)) for n in names]
+        return [a for _, a in found if a], [n for n, a in found if not a]
+
+    @Slot(str, int)
+    def pressShortcut(self, key, index):
+        """A tap on a shortcut button: a key combination, a KDE shortcut, a command or a link."""
+        item = next((i for i in self._all() if i["key"] == key), None)
+        buttons = launch.parse_buttons((item or {}).get("settings", {}).get("buttons"))
+        if not 0 <= index < len(buttons):
+            return
+        button = buttons[index]
+        kind, target = button["kind"], button["target"]
+        done = False
+        if kind == "keys":
+            done = launch.start_detached(launch.key_command(self._key_tool, target))
+        elif kind == "kde":
+            component, _, name = target.partition("/")
+            from PySide6.QtDBus import QDBusConnection, QDBusInterface
+            interface = QDBusInterface("org.kde.kglobalaccel", "/component/" + component,
+                                       "org.kde.kglobalaccel.Component", QDBusConnection.sessionBus())
+            if interface.isValid():
+                reply = interface.call("invokeShortcut", name)
+                done = not reply.errorName()
+        elif kind == "run":
+            done = launch.start_detached(launch.split_command(target))
+        elif kind == "open":
+            done = QDesktopServices.openUrl(QUrl.fromUserInput(target))
+        if not done:
+            self.backend.notify.emit(self.tr("%1 didn't work").replace("%1", button["label"]), False)
+
+    @Slot(str, str)
+    def launchApp(self, key, app_id):
+        app = next((a for a in (self._raw.get(key + ":apps") or ([], []))[0] if a["id"] == app_id), None)
+        if app is None or not launch.start_detached(launch.launch_words(app)):
+            self.backend.notify.emit(self.tr("%1 can't be started").replace("%1", app_id), False)
 
     def _read_ics(self, url):
         found = self._ics.read(url)

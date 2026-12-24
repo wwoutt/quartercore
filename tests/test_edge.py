@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-73, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 74)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 73)
+        # The 16 of OpenLinkHub and Quartercore's own 17-78, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 79)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 78)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -623,6 +623,29 @@ class EdgeTest(unittest.TestCase):
         self.assertTrue(wait(lambda: self.data(69)["text"] == "remember this"))
         # The event is decades away: further than the 60 days the widget looks ahead
         self.assertTrue(wait(lambda: self.data(71).get("available") and self.data(71)["next"] is None))
+
+    def test_launch_widgets_74_to_78(self):
+        from quartercore import launchwidgets as launch
+        started = []
+        start, launch.start_detached = launch.start_detached, lambda words: started.append(words) or True
+        self.addCleanup(setattr, launch, "start_detached", start)
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget in (74, 75, 77):
+            self.editor.add(widget)
+        self.editor.save()
+        item = next(i for i in self.edge._all() if i["template"] == "xeneon-shortcuts")
+        item["settings"]["buttons"] = "Files=run:dolphin --new-window | Copy=keys:ctrl+c"
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: self.data(74).get("available") and self.data(77).get("available")))
+        self.assertEqual(self.data(74)["iso"], datetime.now().strftime("%Y-%m-%d"))
+        self.assertEqual(self.data(75)["reason"], "noDate")
+        self.edge.pressShortcut(item["key"], 0)
+        self.assertEqual(started, [["dolphin", "--new-window"]])
+        self.edge.pressShortcut(item["key"], 9)           # no such button: nothing happens
+        self.assertEqual(len(started), 1)
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

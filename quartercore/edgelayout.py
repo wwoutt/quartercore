@@ -15,6 +15,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 59-63
 # Modified by wwoutt, 2026-12-23: settings of widgets 64-68
 # Modified by wwoutt, 2026-12-23: settings of widgets 69-73
+# Modified by wwoutt, 2026-12-23: settings of widgets 74-78
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -389,6 +390,28 @@ FIELDS = {
         {"name": "zones", "label": N_("Time zones (e.g. Tokyo=Asia/Tokyo, separated by commas)"), "kind": "text",
          "max": 500},
         {"name": "showSeconds", "label": N_("Show seconds"), "kind": "bool"}],
+    "xeneon-date-week": [DATA_COLOR, HEADER],
+    "xeneon-countdown": [
+        DATA_COLOR, HEADER,
+        {"name": "title", "label": N_("What (e.g. Holiday)"), "kind": "text", "max": 80, "optional": True},
+        {"name": "date", "label": N_("Date YYYY-MM-DD"), "kind": "text", "max": 10, "optional": True},
+        {"name": "time", "label": N_("Time HH:MM (optional)"), "kind": "text", "max": 5, "optional": True},
+        {"name": "yearly", "label": N_("Every year (birthday)"), "kind": "bool"}],
+    "xeneon-timeline": [
+        DATA_COLOR, HEADER,
+        {"name": "icsUrl", "label": N_("Calendar link (iCal, .ics)"), "kind": "text", "max": 2000, "optional": True,
+         "secret": True},
+        {"name": "calendarEntity", "label": N_("Or a Home Assistant calendar"), "kind": "text", "max": 255,
+         "optional": True},
+        {"name": "firstHour", "label": N_("From (hour)"), "kind": "int", "min": 0, "max": 23},
+        {"name": "lastHour", "label": N_("Until (hour)"), "kind": "int", "min": 1, "max": 24}],
+    "xeneon-shortcuts": [
+        DATA_COLOR, HEADER,
+        {"name": "buttons", "label": N_("Buttons: Name=keys:ctrl+c | Name=kde:kwin/Overview | Name=run:konsole"), "kind": "text", "max": 2000}],
+    "xeneon-launcher": [
+        DATA_COLOR, HEADER,
+        {"name": "apps", "label": N_("Apps (ids like org.kde.konsole or firefox, separated by commas)"),
+         "kind": "text", "max": 1000}],
     "xeneon-recorder": [
         DATA_COLOR, HEADER,
         {"name": "obsUrl", "label": N_("OBS WebSocket address"), "kind": "text", "max": 200},

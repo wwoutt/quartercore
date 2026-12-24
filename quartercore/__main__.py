@@ -2,6 +2,7 @@
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 # Modified by wwoutt, 2026-11-11: own HTML widgets (customwidgets/)
+# Modified by wwoutt, 2026-12-23: image://appicon for the app launcher widget
 #
 # Usage: python3 -m quartercore [--url http://127.0.0.1:27003] [--minimized]
 #        [--screenshot file.png [--page serial|settings|profiles[:name]|lighting[:effect]]]   (grab the window and exit, for tests)
@@ -27,6 +28,7 @@ from .edgeeditor import EdgeEditor
 from .headset import Headset
 from .homeassistant import HomeAssistant
 from .keyboard import Keyboard
+from .launchwidgets import make_icon_provider
 from .lighting import Lighting
 from .profiles import Profiles
 from .settings import Settings
@@ -100,6 +102,7 @@ def main():
     tray_available = QSystemTrayIcon.isSystemTrayAvailable() and not args.screenshot
 
     engine = QQmlApplicationEngine()
+    engine.addImageProvider("appicon", make_icon_provider())
     context = engine.rootContext()
     context.setContextProperty("backend", backend)
     context.setContextProperty("settings", settings)
