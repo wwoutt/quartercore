@@ -3,6 +3,24 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.31.0 (2026-12-24)
+
+Five new kiosk widgets for windows and sound:
+
+- **Window switcher**: your open windows as buttons with their icons; a tap brings
+  one forward, a tap on the active one minimizes it. Works on KDE Plasma (Wayland
+  and X11) through a small KWin script, and with wmctrl on other X11 desktops.
+- **Virtual desktops**: one button per desktop, the current one lit; a tap
+  switches. KDE Plasma, or wmctrl on X11.
+- **Volume per device**: a slider and a mute button for every audio output, and
+  with "Microphones too" for every microphone.
+- **Volume per program**: the same for every program that plays sound.
+- **Audio output**: one button per output (speakers, headset, HDMI); a tap makes
+  it the default.
+
+The audio widgets use `pactl`, which PipeWire (pipewire-pulse) and PulseAudio both
+have; each widget says so when it can't find what it needs.
+
 ## 0.30.0 (2026-12-24)
 
 Five new kiosk widgets for the day and for starting things:

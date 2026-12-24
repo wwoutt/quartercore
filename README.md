@@ -147,6 +147,8 @@ not audited by an independent developer.
     date of your own (also yearly birthdays), **today's timeline**,
     **shortcut buttons** (key combinations, KDE shortcuts, commands, links) and
     an **app launcher** with the apps' own icons.
+  - **Windows and sound** (0.31): a **window switcher**, **virtual desktops**,
+    **volume per device** and **per program**, and an **audio output** switcher.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
