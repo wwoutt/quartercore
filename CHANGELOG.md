@@ -3,6 +3,23 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.36.0 (2026-12-24)
+
+Five new kiosk widgets:
+
+- **Appliances**: how long the washing machine, dishwasher or dryer still runs and
+  when it is ready, from Home Assistant (remaining-time, end-time or status
+  sensors), with a message when one is done.
+- **Parcels**: what is on its way, from the parcel sensors of Home Assistant
+  (PostNL, DHL, 17TRACK, Parcel …).
+- **News**: the newest headlines of any RSS or Atom feed; a tap opens the article
+  in the browser of the desktop.
+- **Prices**: crypto (CoinGecko) and stocks (Yahoo Finance) with today's change,
+  only to look at. No account or key needed.
+- **Rain**: the next two hours of rain from Open-Meteo, anywhere in the world, and
+  the Buienradar map in the Netherlands and Belgium. Takes the place of the weather
+  widget.
+
 ## 0.35.0 (2026-12-24)
 
 Five new kiosk widgets for Home Assistant:

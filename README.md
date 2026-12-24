@@ -162,6 +162,9 @@ not audited by an independent developer.
   - **Home Assistant** (0.35): **energy** (solar, grid, battery, home), a
     **thermostat** with plus and minus, **lights per room**, **scenes** as buttons and
     **who is home**.
+  - **Around the house** (0.36): **appliances** (time until the washing machine is
+    done), **parcels** on their way, **news** headlines from any feed, **prices** of
+    crypto and stocks, and **rain** in the next two hours with the Buienradar map.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
