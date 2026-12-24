@@ -55,7 +55,8 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 83: N_("Audio Output"), 84: N_("Music Spectrum"), 85: N_("Lyrics"),
                 86: N_("Spotify Playlists"), 87: N_("Internet Radio"), 88: N_("Podcasts"),
                 89: N_("Microphone Level"), 90: N_("Speed Test"), 91: N_("Network Devices"),
-                92: N_("Connection"), 93: N_("VPN")}
+                92: N_("Connection"), 93: N_("VPN"), 94: N_("External IP"), 95: N_("Ping Monitor"),
+                96: N_("TrueNAS"), 97: N_("Cameras"), 98: N_("Doorbell")}
 WATCH_INTERVAL_MS = 3000
 
 

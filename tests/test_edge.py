@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-93, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 94)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 93)
+        # The 16 of OpenLinkHub and Quartercore's own 17-98, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 99)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 98)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -845,6 +845,47 @@ class EdgeTest(unittest.TestCase):
         self.edge.setActive(False)
         self.edge._spectrum_frame()
         self.assertFalse(self.edge._mic.running)
+
+    def test_homelab_widgets_94_to_98(self):
+        # Fakes for the internet, the pings and TrueNAS: nothing is sent anywhere
+        from quartercore import homelabwidgets as homelab
+        fetch, cameras = homelab.fetch_external, homelab.read_cameras
+        homelab.fetch_external = lambda: {"ip": "81.82.83.84", "provider": "Telenet", "asn": "", "city": "",
+                                          "country": "BE"}
+        homelab.read_cameras = lambda key, settings, ha: {"cameras": [{"id": key + "/cam", "name": "cam"}],
+                                                          "errors": 0, "at": 5}
+        self.addCleanup(setattr, homelab, "fetch_external", fetch)
+        self.addCleanup(setattr, homelab, "read_cameras", cameras)
+
+        class Monitor:
+            def read(self, targets):
+                return {(t["host"], t["port"]): [12.0] for t in targets}
+
+        class Nas:
+            def read(self, url, key, verify):
+                return {"pools": [], "alerts": [], "host": "nas", "version": "25.10"}
+        self.start(1)
+        self.edge._truenas = Nas()
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget in (94, 95, 96, 97, 98):
+            self.editor.add(widget)
+        self.editor.save()
+        for item in self.edge._all():
+            if item["template"] == "xeneon-ping-monitor":
+                self.edge._ping_monitors[item["key"]] = Monitor()
+            elif item["template"] == "xeneon-truenas":
+                item["settings"].update(url="nas.local", apiKey="k")
+            elif item["template"] == "xeneon-cameras":
+                item["settings"]["frigateUrl"] = "http://nas:5000"
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(n).get("available") for n in (94, 95, 96, 97))))
+        self.assertEqual(self.data(94)["provider"], "Telenet")
+        self.assertEqual(self.data(95)["targets"][0]["ms"], 12.0)
+        self.assertEqual(self.data(96)["host"], "nas")
+        self.assertEqual(self.data(97)["cameras"][0]["name"], "cam")
+        self.assertFalse(self.data(98)["available"])
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

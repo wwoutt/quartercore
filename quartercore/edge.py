@@ -38,6 +38,8 @@
 #   internet radio, podcasts
 # Modified by wwoutt, 2026-12-24: widgets 89-93 (netwidgets.py): microphone level, speed test, network
 #   devices, wifi and connection, VPN and Tailscale
+# Modified by wwoutt, 2026-12-24: widgets 94-98 (homelabwidgets.py): external IP, ping monitor, TrueNAS,
+#   cameras, doorbell
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -72,6 +74,7 @@ from . import launchwidgets as launch
 from . import desktopwidgets as desktop
 from . import mediawidgets as mediaw
 from . import netwidgets as net
+from . import homelabwidgets as homelab
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -264,8 +267,18 @@ WIDGET_DEFAULTS = {
          "dataColor": "#22d3ee", "names": "", "onlineOnly": False},
     92: {"name": "Connection", "template": "xeneon-connection", "headerText": "Connection", "dataColor": "#a78bfa"},
     93: {"name": "VPN", "template": "xeneon-vpn", "headerText": "VPN", "dataColor": "#4ade80"},
+    94: {"name": "External IP", "template": "xeneon-external-ip", "headerText": "Internet", "dataColor": "#38bdf8",
+         "hideIp": False},
+    95: {"name": "Ping Monitor", "template": "xeneon-ping-monitor", "headerText": "Ping monitor",
+         "dataColor": "#4ade80", "targets": "Cloudflare=1.1.1.1 | Google=8.8.8.8 | Quad9=9.9.9.9"},
+    96: {"name": "TrueNAS", "template": "xeneon-truenas", "headerText": "TrueNAS", "dataColor": "#38bdf8",
+         "url": "", "apiKey": "", "selfSigned": False},
+    97: {"name": "Cameras", "template": "xeneon-cameras", "headerText": "Cameras", "dataColor": "#a78bfa",
+         "frigateUrl": "", "cameraEntities": "", "refreshSeconds": 10},
+    98: {"name": "Doorbell", "template": "xeneon-doorbell", "headerText": "Doorbell", "dataColor": "#fbbf24",
+         "doorbellEntity": "", "cameraEntity": "", "showSeconds": 90, "refreshSeconds": 2},
 }
-HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
+HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons", "xeneon-doorbell"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
 DEFAULT_AREAS = {1: 1, 2: 2, 3: 6, 4: 7, 5: 8, 6: 9, 9: 3, 10: 5, 11: 4}
 # Where the upstream page (web/xeneon.html) puts each area, in grid cells:
@@ -972,6 +985,9 @@ class Edge(QObject):
         self._neighbours = net.Neighbours()
         self._connection = net.Connection()
         self._vpn = net.Vpn()
+        self._ping_monitors = {}
+        self._truenas = homelab.TrueNas()
+        self._doorbells = {}
         self._player = None
         self._spectrum = []
         self.spectrum_timer = QTimer(self, interval=50, timeout=self._spectrum_frame)
@@ -1313,6 +1329,18 @@ class Edge(QObject):
             elif t == "xeneon-launcher":
                 apps, missing = raw.get(key + ":apps") or ([], [])
                 out[key] = launch.launcher_view(apps, missing)
+            elif t == "xeneon-external-ip":
+                out[key] = homelab.external_view(raw.get("externalIp"), s)
+            elif t == "xeneon-ping-monitor":
+                out[key] = homelab.pings_view(homelab.parse_targets(s.get("targets")), raw.get(key + ":pings"))
+            elif t == "xeneon-truenas":
+                out[key] = homelab.truenas_view(s, raw.get(key + ":nas"))
+            elif t == "xeneon-cameras":
+                out[key] = homelab.cameras_view(s, raw.get(key + ":cameras"))
+            elif t == "xeneon-doorbell":
+                bell = self._doorbells.get(key)
+                out[key] = homelab.doorbell_view(s, self._ha_login() is not None, bell.rang_at if bell else 0,
+                                                 key + "/bell" if raw.get(key + ":image") else "")
             elif t == "xeneon-mic-level":
                 out[key] = net.mic_view(self._mic.present, raw.get("audio"))
             elif t == "xeneon-speedtest":
@@ -1646,6 +1674,7 @@ class Edge(QObject):
         elif self._mic.running:
             self._mic.stop()
         self._tick_net(templates)
+        self._tick_homelab(items, templates)
         if "xeneon-lyrics" in templates:
             track = mediaw.track_key(self._raw.get("media"))
             if track and (self._raw.get("lyrics") or (None,))[0] != track and "lyrics" not in self._busy:
@@ -1719,6 +1748,70 @@ class Edge(QObject):
             self._background("connection", self._connection.read)
         if "xeneon-vpn" in templates and (self._ticks % 5 == 0 or "vpn" not in self._raw):
             self._background("vpn", self._vpn.read)
+
+    def _ha_login(self):
+        """(address, token, names) of Home Assistant for the camera readers, None when not set."""
+        ha = self.home_assistant
+        if ha is None or not ha.configured:
+            return None
+        names = {}
+        for item in self._all():
+            for entity in homelab.ha_cameras(item["settings"].get("cameraEntities") or item["settings"].get("cameraEntity")):
+                names[entity] = ((ha.state(entity) or {}).get("attributes") or {}).get("friendly_name") or ""
+        return ha.settings.haUrl.strip(), ha.settings.haToken.strip(), names
+
+    def _tick_homelab(self, items, templates):
+        """Widgets 94-98: external IP every 10 minutes, pings every 5 s, TrueNAS every 30 s, cameras."""
+        if "xeneon-external-ip" in templates and (self._ticks % 600 == 0 or "externalIp" not in self._raw):
+            before = (self._raw.get("externalIp") or {})
+
+            def read(before=before):
+                try:
+                    found = homelab.fetch_external()
+                except Exception:
+                    return dict(before, error=True) if before.get("ip") else {"error": True}
+                found["changedAt"] = before.get("changedAt", 0) if before.get("ip") in (None, found["ip"]) \
+                    else time.time()
+                return found
+            self._background("externalIp", read)
+        for item in items:
+            t, s, key = item["template"], item["settings"], item["key"]
+            if t == "xeneon-ping-monitor" and (self._ticks % 5 == 0 or key + ":pings" not in self._raw):
+                monitor = self._ping_monitors.setdefault(key, homelab.PingMonitor())
+                targets = homelab.parse_targets(s.get("targets"))
+                self._background(key + ":pings", lambda m=monitor, ts=targets: m.read(ts))
+            elif t == "xeneon-truenas" and s.get("url") and s.get("apiKey") and \
+                    (self._ticks % 30 == 0 or key + ":nas" not in self._raw):
+                url, api_key, verify = s["url"], s["apiKey"], not s.get("selfSigned")
+
+                def read(url=url, api_key=api_key, verify=verify):
+                    try:
+                        return self._truenas.read(url, api_key, verify)
+                    except Exception as error:
+                        return {"error": homelab.truenas_error(error)}
+                self._background(key + ":nas", read)
+            elif t == "xeneon-cameras":
+                every = max(2, int(s.get("refreshSeconds") or 10))
+                if self._ticks % every == 0 or key + ":cameras" not in self._raw:
+                    login = self._ha_login()
+                    self._background(key + ":cameras", lambda k=key, st=dict(s), ha=login:
+                                     homelab.read_cameras(k, st, ha))
+            elif t == "xeneon-doorbell" and self.home_assistant is not None:
+                bell = self._doorbells.setdefault(key, homelab.Doorbell())
+                entity = (s.get("doorbellEntity") or "").strip()
+                cameras = homelab.ha_cameras(s.get("cameraEntity"))
+                login = self._ha_login()
+                if bell.update(self.home_assistant.state(entity)):
+                    self.backend.notify.emit(self.tr("Someone is at the door"), True)
+                ringing = bell.rang_at and time.time() - bell.rang_at < int(s.get("showSeconds") or 90)
+                if login and cameras and (ringing and self._ticks % 2 == 0 or key + ":image" not in self._raw):
+                    def read(k=key, entity=cameras[0], ha=login):
+                        try:
+                            homelab.SNAPSHOTS.put(k + "/bell", homelab.ha_image(ha[0], ha[1], entity))
+                            return True
+                        except Exception:
+                            return self._raw.get(k + ":image") or False
+                    self._background(key + ":image", read)
 
     @Slot()
     def startSpeedTest(self):

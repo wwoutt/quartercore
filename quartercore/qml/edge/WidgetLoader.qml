@@ -20,6 +20,7 @@
 // Modified by wwoutt, 2026-12-24: widgets 79-83
 // Modified by wwoutt, 2026-12-24: widgets 84-88
 // Modified by wwoutt, 2026-12-24: widgets 89-93
+// Modified by wwoutt, 2026-12-24: widgets 94-98
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -119,6 +120,11 @@ Loader {
     Component { id: networkDevices; NetworkDevicesWidget { widget: loader.widget; info: loader.info } }
     Component { id: connection; ConnectionWidget { widget: loader.widget; info: loader.info } }
     Component { id: vpn; VpnWidget { widget: loader.widget; info: loader.info } }
+    Component { id: externalIp; ExternalIpWidget { widget: loader.widget; info: loader.info } }
+    Component { id: pingMonitor; PingMonitorWidget { widget: loader.widget; info: loader.info } }
+    Component { id: truenas; TrueNasWidget { widget: loader.widget; info: loader.info } }
+    Component { id: cameras; CamerasWidget { widget: loader.widget; info: loader.info } }
+    Component { id: doorbell; DoorbellWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -156,6 +162,8 @@ Loader {
         "xeneon-app-volumes": appVolumes, "xeneon-audio-output": audioOutput,
         "xeneon-spectrum": spectrum, "xeneon-lyrics": lyrics, "xeneon-spotify": spotify, "xeneon-radio": radio,
         "xeneon-podcasts": podcasts, "xeneon-mic-level": micLevel, "xeneon-speedtest": speedTest,
-        "xeneon-network-devices": networkDevices, "xeneon-connection": connection, "xeneon-vpn": vpn
+        "xeneon-network-devices": networkDevices, "xeneon-connection": connection, "xeneon-vpn": vpn,
+        "xeneon-external-ip": externalIp, "xeneon-ping-monitor": pingMonitor, "xeneon-truenas": truenas,
+        "xeneon-cameras": cameras, "xeneon-doorbell": doorbell
     })[widget.template] || null
 }

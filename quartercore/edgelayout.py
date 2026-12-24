@@ -19,6 +19,7 @@
 # Modified by wwoutt, 2026-12-24: settings of widgets 79-83
 # Modified by wwoutt, 2026-12-24: settings of widgets 84-88
 # Modified by wwoutt, 2026-12-24: settings of widgets 89-93
+# Modified by wwoutt, 2026-12-24: settings of widgets 94-98
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -428,6 +429,31 @@ FIELDS = {
          "optional": True},
         {"name": "onlineOnly", "label": N_("Only devices that are online"), "kind": "bool"}],
     "xeneon-connection": [DATA_COLOR, HEADER],
+    "xeneon-external-ip": [
+        DATA_COLOR, HEADER, {"name": "hideIp", "label": N_("Hide the address until tapped"), "kind": "bool"}],
+    "xeneon-ping-monitor": [
+        DATA_COLOR, HEADER,
+        {"name": "targets", "label": N_("Addresses: Name=address | Name=address:port"), "kind": "text", "max": 2000}],
+    "xeneon-truenas": [
+        DATA_COLOR, HEADER,
+        {"name": "url", "label": N_("TrueNAS address (https)"), "kind": "text", "max": 300, "optional": True},
+        {"name": "apiKey", "label": N_("TrueNAS API key (read-only user)"), "kind": "text", "max": 300,
+         "optional": True, "secret": True},
+        {"name": "selfSigned", "label": N_("Accept a self-signed certificate"), "kind": "bool"}],
+    "xeneon-cameras": [
+        DATA_COLOR, HEADER,
+        {"name": "frigateUrl", "label": N_("Frigate address (like http://nas:5000)"), "kind": "text", "max": 300,
+         "optional": True},
+        {"name": "cameraEntities", "label": N_("Or Home Assistant cameras (camera.…, separated by commas)"),
+         "kind": "text", "max": 1000, "optional": True},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 2, "max": 600}],
+    "xeneon-doorbell": [
+        DATA_COLOR, HEADER,
+        {"name": "doorbellEntity", "label": N_("Doorbell (binary_sensor.… or event.…)"), "kind": "text", "max": 255,
+         "optional": True},
+        {"name": "cameraEntity", "label": N_("Camera (camera.…)"), "kind": "text", "max": 255, "optional": True},
+        {"name": "showSeconds", "label": N_("Show the camera for (seconds)"), "kind": "int", "min": 10, "max": 600},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 1, "max": 60}],
     "xeneon-vpn": [DATA_COLOR, HEADER],
     "xeneon-spotify": [
         DATA_COLOR, HEADER,
