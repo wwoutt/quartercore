@@ -19,6 +19,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 74-78
 // Modified by wwoutt, 2026-12-24: widgets 79-83
 // Modified by wwoutt, 2026-12-24: widgets 84-88
+// Modified by wwoutt, 2026-12-24: widgets 89-93
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -113,6 +114,11 @@ Loader {
     Component { id: spotify; SpotifyWidget { widget: loader.widget; info: loader.info } }
     Component { id: radio; RadioWidget { widget: loader.widget; info: loader.info } }
     Component { id: podcasts; PodcastsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: micLevel; MicLevelWidget { widget: loader.widget; info: loader.info } }
+    Component { id: speedTest; SpeedTestWidget { widget: loader.widget; info: loader.info } }
+    Component { id: networkDevices; NetworkDevicesWidget { widget: loader.widget; info: loader.info } }
+    Component { id: connection; ConnectionWidget { widget: loader.widget; info: loader.info } }
+    Component { id: vpn; VpnWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -149,6 +155,7 @@ Loader {
         "xeneon-windows": windows, "xeneon-desktops": desktops, "xeneon-volumes": volumes,
         "xeneon-app-volumes": appVolumes, "xeneon-audio-output": audioOutput,
         "xeneon-spectrum": spectrum, "xeneon-lyrics": lyrics, "xeneon-spotify": spotify, "xeneon-radio": radio,
-        "xeneon-podcasts": podcasts
+        "xeneon-podcasts": podcasts, "xeneon-mic-level": micLevel, "xeneon-speedtest": speedTest,
+        "xeneon-network-devices": networkDevices, "xeneon-connection": connection, "xeneon-vpn": vpn
     })[widget.template] || null
 }

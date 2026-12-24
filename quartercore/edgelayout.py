@@ -18,6 +18,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 74-78
 # Modified by wwoutt, 2026-12-24: settings of widgets 79-83
 # Modified by wwoutt, 2026-12-24: settings of widgets 84-88
+# Modified by wwoutt, 2026-12-24: settings of widgets 89-93
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -419,6 +420,15 @@ FIELDS = {
     "xeneon-desktops": [DATA_COLOR, HEADER],
     "xeneon-spectrum": [DATA_COLOR, HEADER, {"name": "bars", "label": N_("Bars"), "kind": "int", "min": 4, "max": 64}],
     "xeneon-lyrics": [DATA_COLOR, HEADER],
+    "xeneon-mic-level": [DATA_COLOR, HEADER],
+    "xeneon-speedtest": [DATA_COLOR, HEADER],
+    "xeneon-network-devices": [
+        DATA_COLOR, HEADER,
+        {"name": "names", "label": N_("Names: Name=IP or MAC address | Name=…"), "kind": "text", "max": 4000,
+         "optional": True},
+        {"name": "onlineOnly", "label": N_("Only devices that are online"), "kind": "bool"}],
+    "xeneon-connection": [DATA_COLOR, HEADER],
+    "xeneon-vpn": [DATA_COLOR, HEADER],
     "xeneon-spotify": [
         DATA_COLOR, HEADER,
         {"name": "playlists", "label": N_("Playlists: Name=Spotify link | Name=spotify:playlist:…"), "kind": "text",

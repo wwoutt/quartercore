@@ -53,7 +53,9 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 77: N_("Shortcut Buttons"), 78: N_("App Launcher"), 79: N_("Window Switcher"),
                 80: N_("Virtual Desktops"), 81: N_("Device Volume"), 82: N_("Program Volume"),
                 83: N_("Audio Output"), 84: N_("Music Spectrum"), 85: N_("Lyrics"),
-                86: N_("Spotify Playlists"), 87: N_("Internet Radio"), 88: N_("Podcasts")}
+                86: N_("Spotify Playlists"), 87: N_("Internet Radio"), 88: N_("Podcasts"),
+                89: N_("Microphone Level"), 90: N_("Speed Test"), 91: N_("Network Devices"),
+                92: N_("Connection"), 93: N_("VPN")}
 WATCH_INTERVAL_MS = 3000
 
 

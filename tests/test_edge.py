@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-88, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 89)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 88)
+        # The 16 of OpenLinkHub and Quartercore's own 17-93, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 94)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 93)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -780,6 +780,71 @@ class EdgeTest(unittest.TestCase):
         self.edge.setActive(False)
         self.edge._spectrum_frame()
         self.assertFalse(self.edge._capture.running)
+
+    def test_net_widgets_89_to_93(self):
+        # Fakes for the microphone, the network readers and the speed test: nothing is captured or sent
+        calls = []
+
+        class Mic:
+            present, running = True, False
+
+            def start(self):
+                self.running = True
+
+            def stop(self):
+                self.running = False
+
+            def level(self):
+                return {"rms": 0.4, "peak": 0.6}
+
+        class Reader:
+            def __init__(self, found):
+                self.found = found
+
+            def read(self):
+                return self.found
+
+        class Vpn(Reader):
+            def toggle(self, uuid, active):
+                calls.append((uuid, active))
+
+        class Speed:
+            def view(self):
+                return {"available": True, "phase": "idle"}
+
+            def start(self):
+                calls.append("speed")
+
+        class Audio:
+            def read(self, inputs=False, streams=False):
+                return {"outputs": [], "inputs": [{"name": "mic", "description": "Mic", "default": True,
+                                                   "mute": False, "volume": 50}] if inputs else []}
+        self.start(1)
+        self.edge._mic, self.edge._audio, self.edge._speedtest = Mic(), Audio(), Speed()
+        self.edge._neighbours = Reader([{"ip": "10.0.0.2", "mac": "aa:bb", "dev": "eth0", "online": True, "host": ""}])
+        self.edge._connection = Reader({"wifi": None, "wired": [{"device": "eth0", "type": "ethernet", "name": "W",
+                                                                 "speed": 1000, "ip": "10.0.0.5"}]})
+        self.edge._vpn = Vpn({"tailscale": None, "connections": [{"name": "Work", "uuid": "u", "type": "vpn",
+                                                                  "active": False}]})
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget in (89, 90, 91, 92, 93):
+            self.editor.add(widget)
+        self.editor.save()
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(n).get("available") for n in (89, 90, 91, 92, 93))))
+        self.assertTrue(wait(lambda: self.data(89).get("device") == "mic"))
+        self.assertTrue(wait(lambda: self.edge.micLevel.get("rms") == 0.4))
+        self.assertEqual(self.data(91)["online"], 1)
+        self.assertEqual(self.data(92)["wired"][0]["speed"], 1000)
+        self.assertFalse(self.data(93)["secure"])
+        self.edge.startSpeedTest()
+        self.edge.toggleVpn("u", False)
+        self.assertTrue(wait(lambda: len(calls) == 2))
+        self.edge.setActive(False)
+        self.edge._spectrum_frame()
+        self.assertFalse(self.edge._mic.running)
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

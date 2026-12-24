@@ -36,6 +36,8 @@
 #   volume per device, volume per program, audio output
 # Modified by wwoutt, 2026-12-24: widgets 84-88 (mediawidgets.py): spectrum, lyrics, Spotify playlists,
 #   internet radio, podcasts
+# Modified by wwoutt, 2026-12-24: widgets 89-93 (netwidgets.py): microphone level, speed test, network
+#   devices, wifi and connection, VPN and Tailscale
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -69,6 +71,7 @@ from . import notewidgets as notes
 from . import launchwidgets as launch
 from . import desktopwidgets as desktop
 from . import mediawidgets as mediaw
+from . import netwidgets as net
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -254,6 +257,13 @@ WIDGET_DEFAULTS = {
                      "NPO Radio 2=https://icecast.omroep.nl/radio2-bb-mp3"},
     88: {"name": "Podcasts", "template": "xeneon-podcasts", "headerText": "Podcasts", "dataColor": "#a78bfa",
          "feeds": "", "count": 6},
+    89: {"name": "Microphone Level", "template": "xeneon-mic-level", "headerText": "Microphone",
+         "dataColor": "#4ade80"},
+    90: {"name": "Speed Test", "template": "xeneon-speedtest", "headerText": "Speed test", "dataColor": "#38bdf8"},
+    91: {"name": "Network Devices", "template": "xeneon-network-devices", "headerText": "Network",
+         "dataColor": "#22d3ee", "names": "", "onlineOnly": False},
+    92: {"name": "Connection", "template": "xeneon-connection", "headerText": "Connection", "dataColor": "#a78bfa"},
+    93: {"name": "VPN", "template": "xeneon-vpn", "headerText": "VPN", "dataColor": "#4ade80"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -956,6 +966,12 @@ class Edge(QObject):
         self._desktops = desktop.Desktops()
         self._audio = desktop.Audio()
         self._capture = mediaw.Capture()
+        self._mic = net.MicCapture()
+        self._mic_level = {"rms": 0.0, "peak": 0.0}
+        self._speedtest = None
+        self._neighbours = net.Neighbours()
+        self._connection = net.Connection()
+        self._vpn = net.Vpn()
         self._player = None
         self._spectrum = []
         self.spectrum_timer = QTimer(self, interval=50, timeout=self._spectrum_frame)
@@ -1297,6 +1313,16 @@ class Edge(QObject):
             elif t == "xeneon-launcher":
                 apps, missing = raw.get(key + ":apps") or ([], [])
                 out[key] = launch.launcher_view(apps, missing)
+            elif t == "xeneon-mic-level":
+                out[key] = net.mic_view(self._mic.present, raw.get("audio"))
+            elif t == "xeneon-speedtest":
+                out[key] = self._speed().view()
+            elif t == "xeneon-network-devices":
+                out[key] = net.neighbours_view(raw.get("neighbours"), s)
+            elif t == "xeneon-connection":
+                out[key] = net.connection_view(raw.get("connection"))
+            elif t == "xeneon-vpn":
+                out[key] = net.vpn_view(raw.get("vpn"))
             elif t == "xeneon-spectrum":
                 out[key] = {"available": self._capture.present}
             elif t == "xeneon-lyrics":
@@ -1572,14 +1598,30 @@ class Edge(QObject):
         return max((int(i["settings"].get("bars") or 32) for i in self._all() if i["template"] == "xeneon-spectrum"),
                    default=0)
 
+    micLevelChanged = Signal()
+
+    @Property("QVariantMap", notify=micLevelChanged)
+    def micLevel(self):
+        return self._mic_level
+
     def _spectrum_frame(self):
+        """20 times a second while the spectrum or the microphone level is shown."""
+        templates = self._templates()
         bars = self._spectrum_bars()
-        if not bars or not self.tick_timer.isActive():
-            self.spectrum_timer.stop()
+        live = self.tick_timer.isActive()
+        if not bars or not live:
             self._capture.stop()
+        if "xeneon-mic-level" not in templates or not live:
+            self._mic.stop()
+        if not self._capture.running and not self._mic.running:
+            self.spectrum_timer.stop()
             return
-        self._spectrum = self._capture.bars(min(64, max(4, bars)))
-        self.spectrumChanged.emit()
+        if self._capture.running:
+            self._spectrum = self._capture.bars(min(64, max(4, bars)))
+            self.spectrumChanged.emit()
+        if self._mic.running:
+            self._mic_level = self._mic.level()
+            self.micLevelChanged.emit()
 
     def _stream(self):
         if self._player is None:
@@ -1597,6 +1639,13 @@ class Edge(QObject):
                 self.spectrum_timer.start()
         elif self._capture.running:
             self._capture.stop()
+        if "xeneon-mic-level" in templates and self._mic.present:
+            self._mic.start()
+            if not self.spectrum_timer.isActive():
+                self.spectrum_timer.start()
+        elif self._mic.running:
+            self._mic.stop()
+        self._tick_net(templates)
         if "xeneon-lyrics" in templates:
             track = mediaw.track_key(self._raw.get("media"))
             if track and (self._raw.get("lyrics") or (None,))[0] != track and "lyrics" not in self._busy:
@@ -1658,7 +1707,32 @@ class Edge(QObject):
         elif not QDesktopServices.openUrl(QUrl(uri)):
             QDesktopServices.openUrl(QUrl(mediaw.spotify_web(uri)))
 
-    AUDIO_TEMPLATES = {"xeneon-volumes", "xeneon-app-volumes", "xeneon-audio-output"}
+    def _speed(self):
+        if self._speedtest is None:
+            self._speedtest = net.SpeedTest()
+        return self._speedtest
+
+    def _tick_net(self, templates):
+        if "xeneon-network-devices" in templates and (self._ticks % 10 == 0 or "neighbours" not in self._raw):
+            self._background("neighbours", self._neighbours.read)
+        if "xeneon-connection" in templates and (self._ticks % 5 == 0 or "connection" not in self._raw):
+            self._background("connection", self._connection.read)
+        if "xeneon-vpn" in templates and (self._ticks % 5 == 0 or "vpn" not in self._raw):
+            self._background("vpn", self._vpn.read)
+
+    @Slot()
+    def startSpeedTest(self):
+        self._speed().start()
+        self._rebuild()
+
+    @Slot(str, bool)
+    def toggleVpn(self, uuid, active):
+        def change():
+            self._vpn.toggle(uuid, active)
+            return self._vpn.read()
+        threading.Thread(target=lambda: self._raw.__setitem__("vpn", change()), daemon=True).start()
+
+    AUDIO_TEMPLATES = {"xeneon-volumes", "xeneon-app-volumes", "xeneon-audio-output", "xeneon-mic-level"}
 
     def _tick_desktop(self, items, templates):
         """Widgets 79-83: windows every 3 seconds, desktops and audio every 2."""
@@ -1674,7 +1748,8 @@ class Edge(QObject):
     def _read_audio(self, items=None, templates=None):
         items = items if items is not None else self._all()
         templates = templates if templates is not None else {i["template"] for i in items}
-        inputs = any(i["template"] == "xeneon-volumes" and i["settings"].get("showInputs") for i in items)
+        inputs = any(i["template"] == "xeneon-mic-level" or (i["template"] == "xeneon-volumes"
+                                                              and i["settings"].get("showInputs")) for i in items)
         streams = "xeneon-app-volumes" in templates
         self._background("audio", lambda: self._audio.read(inputs, streams))
 
@@ -1698,7 +1773,8 @@ class Edge(QObject):
     def _audio_change(self, change):
         # Its own thread: a change must never be skipped because a reading is still busy
         items = self._all()
-        inputs = any(i["template"] == "xeneon-volumes" and i["settings"].get("showInputs") for i in items)
+        inputs = any(i["template"] == "xeneon-mic-level" or (i["template"] == "xeneon-volumes"
+                                                              and i["settings"].get("showInputs")) for i in items)
         streams = any(i["template"] == "xeneon-app-volumes" for i in items)
 
         def work():
