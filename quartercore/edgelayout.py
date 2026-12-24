@@ -17,6 +17,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 69-73
 # Modified by wwoutt, 2026-12-23: settings of widgets 74-78
 # Modified by wwoutt, 2026-12-24: settings of widgets 79-83
+# Modified by wwoutt, 2026-12-24: settings of widgets 84-88
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -416,6 +417,20 @@ FIELDS = {
     "xeneon-windows": [
         DATA_COLOR, HEADER, {"name": "count", "label": N_("Windows"), "kind": "int", "min": 2, "max": 20}],
     "xeneon-desktops": [DATA_COLOR, HEADER],
+    "xeneon-spectrum": [DATA_COLOR, HEADER, {"name": "bars", "label": N_("Bars"), "kind": "int", "min": 4, "max": 64}],
+    "xeneon-lyrics": [DATA_COLOR, HEADER],
+    "xeneon-spotify": [
+        DATA_COLOR, HEADER,
+        {"name": "playlists", "label": N_("Playlists: Name=Spotify link | Name=spotify:playlist:…"), "kind": "text",
+         "max": 2000}],
+    "xeneon-radio": [
+        DATA_COLOR, HEADER,
+        {"name": "stations", "label": N_("Stations: Name=https://stream link | Name=…"), "kind": "text", "max": 4000}],
+    "xeneon-podcasts": [
+        DATA_COLOR, HEADER,
+        {"name": "feeds", "label": N_("Podcast feeds (RSS links, separated by spaces)"), "kind": "text", "max": 4000,
+         "optional": True},
+        {"name": "count", "label": N_("Episodes"), "kind": "int", "min": 1, "max": 20}],
     "xeneon-volumes": [
         DATA_COLOR, HEADER, {"name": "showInputs", "label": N_("Microphones too"), "kind": "bool"}],
     "xeneon-app-volumes": [DATA_COLOR, HEADER],

@@ -18,6 +18,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 69-73
 // Modified by wwoutt, 2026-12-23: widgets 74-78
 // Modified by wwoutt, 2026-12-24: widgets 79-83
+// Modified by wwoutt, 2026-12-24: widgets 84-88
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -107,6 +108,11 @@ Loader {
     Component { id: volumes; VolumesWidget { widget: loader.widget; info: loader.info } }
     Component { id: appVolumes; AppVolumesWidget { widget: loader.widget; info: loader.info } }
     Component { id: audioOutput; AudioOutputWidget { widget: loader.widget; info: loader.info } }
+    Component { id: spectrum; SpectrumWidget { widget: loader.widget; info: loader.info } }
+    Component { id: lyrics; LyricsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: spotify; SpotifyWidget { widget: loader.widget; info: loader.info } }
+    Component { id: radio; RadioWidget { widget: loader.widget; info: loader.info } }
+    Component { id: podcasts; PodcastsWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -141,6 +147,8 @@ Loader {
         "xeneon-date-week": dateWeek, "xeneon-countdown": countdown, "xeneon-timeline": timeline,
         "xeneon-shortcuts": shortcuts, "xeneon-launcher": launcher,
         "xeneon-windows": windows, "xeneon-desktops": desktops, "xeneon-volumes": volumes,
-        "xeneon-app-volumes": appVolumes, "xeneon-audio-output": audioOutput
+        "xeneon-app-volumes": appVolumes, "xeneon-audio-output": audioOutput,
+        "xeneon-spectrum": spectrum, "xeneon-lyrics": lyrics, "xeneon-spotify": spotify, "xeneon-radio": radio,
+        "xeneon-podcasts": podcasts
     })[widget.template] || null
 }

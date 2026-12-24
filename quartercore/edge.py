@@ -34,6 +34,8 @@
 #   shortcut buttons, app launcher
 # Modified by wwoutt, 2026-12-24: widgets 79-83 (desktopwidgets.py): window switcher, virtual desktops,
 #   volume per device, volume per program, audio output
+# Modified by wwoutt, 2026-12-24: widgets 84-88 (mediawidgets.py): spectrum, lyrics, Spotify playlists,
+#   internet radio, podcasts
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -66,6 +68,7 @@ from . import deskwidgets as desk
 from . import notewidgets as notes
 from . import launchwidgets as launch
 from . import desktopwidgets as desktop
+from . import mediawidgets as mediaw
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -240,6 +243,17 @@ WIDGET_DEFAULTS = {
     82: {"name": "Program Volume", "template": "xeneon-app-volumes", "headerText": "Programs",
          "dataColor": "#fbbf24"},
     83: {"name": "Audio Output", "template": "xeneon-audio-output", "headerText": "Output", "dataColor": "#f472b6"},
+    84: {"name": "Music Spectrum", "template": "xeneon-spectrum", "headerText": "Spectrum", "dataColor": "#22d3ee",
+         "bars": 32},
+    85: {"name": "Lyrics", "template": "xeneon-lyrics", "headerText": "Lyrics", "dataColor": "#f472b6"},
+    86: {"name": "Spotify Playlists", "template": "xeneon-spotify", "headerText": "Spotify", "dataColor": "#1ed760",
+         "playlists": "Today's Top Hits=spotify:playlist:37i9dQZF1DXcBWIGoYBM5M | "
+                      "RapCaviar=spotify:playlist:37i9dQZF1DX0XUsuxWHRQd"},
+    87: {"name": "Internet Radio", "template": "xeneon-radio", "headerText": "Radio", "dataColor": "#fb923c",
+         "stations": "Radio Paradise=https://stream.radioparadise.com/mp3-192 | "
+                     "NPO Radio 2=https://icecast.omroep.nl/radio2-bb-mp3"},
+    88: {"name": "Podcasts", "template": "xeneon-podcasts", "headerText": "Podcasts", "dataColor": "#a78bfa",
+         "feeds": "", "count": 6},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -280,6 +294,7 @@ SOURCES = {
 NEEDS = {
     "xeneon-cpu-temp": ["cpuTemp"], "xeneon-cpu-load": ["cpuLoad"], "xeneon-gpu-temp": ["gpuTemp"],
     "xeneon-gpu-load": ["gpuLoad"], "xeneon-battery-status": ["systray"], "xeneon-media-player": ["media"],
+    "xeneon-lyrics": ["media"], "xeneon-spotify": ["media"],
     "xeneon-device-temp": ["devices"], "xeneon-device-rpm": ["devices"], "xeneon-cooling-overview": ["devices"],
     "xeneon-memory": ["memory"], "xeneon-storage": ["storage", "storageTemp"],
     "xeneon-fan-curve": ["cpuTemp", "gpuTemp", "devices"],
@@ -940,6 +955,10 @@ class Edge(QObject):
         self._windows = None
         self._desktops = desktop.Desktops()
         self._audio = desktop.Audio()
+        self._capture = mediaw.Capture()
+        self._player = None
+        self._spectrum = []
+        self.spectrum_timer = QTimer(self, interval=50, timeout=self._spectrum_frame)
         self._local_tasks = desk.LocalTasks()
         self._pomodoro = desk.Pomodoro()
         self._clocks = desk.Clocks()
@@ -1278,6 +1297,20 @@ class Edge(QObject):
             elif t == "xeneon-launcher":
                 apps, missing = raw.get(key + ":apps") or ([], [])
                 out[key] = launch.launcher_view(apps, missing)
+            elif t == "xeneon-spectrum":
+                out[key] = {"available": self._capture.present}
+            elif t == "xeneon-lyrics":
+                found = raw.get("lyrics") or (None, None, None)
+                playing = raw.get("media")
+                same = found[0] == mediaw.track_key(playing)
+                out[key] = mediaw.lyrics_view(playing, found[1] if same else None, found[2] if same else None)
+            elif t == "xeneon-spotify":
+                out[key] = mediaw.spotify_view(s, "org.mpris.MediaPlayer2.spotify" in (raw.get("mprisPlayers") or []))
+            elif t == "xeneon-radio":
+                out[key] = mediaw.radio_view(s, self._player_state())
+            elif t == "xeneon-podcasts":
+                out[key] = mediaw.podcasts_view(s, raw.get(key + ":feeds"), self._stream().progress,
+                                                self._player_state())
             elif t == "xeneon-windows":
                 windows = self._windows_source()
                 out[key] = desktop.windows_view(windows.windows, windows.kind, int(s.get("count") or 8))
@@ -1409,6 +1442,7 @@ class Edge(QObject):
         self._tick_desk(items, templates)
         self._tick_notes(items)
         self._tick_desktop(items, templates)
+        self._tick_media(items, templates)
         if "xeneon-logins" in templates and (self._ticks % 60 == 0 or "xeneon-logins" not in self._raw):
             hours = max(1, min(168, int(next(i["settings"] for i in items
                                              if i["template"] == "xeneon-logins").get("hours") or 24)))
@@ -1525,6 +1559,104 @@ class Edge(QObject):
                            (s.get("imapUser") or "").strip(), s.get("imapPassword") or "",
                            (s.get("folder") or "INBOX").strip())
                 self._background(key + ":mail", lambda a=account: self._mailbox.read(*a))
+
+    # --- widgets 84-88 ---
+
+    spectrumChanged = Signal()
+
+    @Property("QVariantList", notify=spectrumChanged)
+    def spectrum(self):
+        return self._spectrum
+
+    def _spectrum_bars(self):
+        return max((int(i["settings"].get("bars") or 32) for i in self._all() if i["template"] == "xeneon-spectrum"),
+                   default=0)
+
+    def _spectrum_frame(self):
+        bars = self._spectrum_bars()
+        if not bars or not self.tick_timer.isActive():
+            self.spectrum_timer.stop()
+            self._capture.stop()
+            return
+        self._spectrum = self._capture.bars(min(64, max(4, bars)))
+        self.spectrumChanged.emit()
+
+    def _stream(self):
+        if self._player is None:
+            self._player = mediaw.Player(self)
+        return self._player
+
+    def _player_state(self):
+        return self._stream().state()
+
+    def _tick_media(self, items, templates):
+        """Widgets 84-88: spectrum capture, lyrics of the song now, Spotify present, podcast feeds."""
+        if "xeneon-spectrum" in templates and self._capture.present:
+            self._capture.start()
+            if not self.spectrum_timer.isActive():
+                self.spectrum_timer.start()
+        elif self._capture.running:
+            self._capture.stop()
+        if "xeneon-lyrics" in templates:
+            track = mediaw.track_key(self._raw.get("media"))
+            if track and (self._raw.get("lyrics") or (None,))[0] != track and "lyrics" not in self._busy:
+                def read(track=track):
+                    try:
+                        return track, mediaw.fetch_lyrics(track), None
+                    except Exception as error:      # offline: try again in a minute
+                        return track, None, str(error) or "error"
+                self._background("lyrics", read)
+            elif track and (self._raw.get("lyrics") or (None, None, None))[2] and self._ticks % 60 == 0:
+                self._raw.pop("lyrics", None)
+        if "xeneon-spotify" in templates and self._ticks % 5 == 0:
+            self._raw["mprisPlayers"] = self.media_player.players()
+        for item in items:
+            if item["template"] != "xeneon-podcasts":
+                continue
+            key, s = item["key"], item["settings"]
+            urls = mediaw.feed_urls(s.get("feeds"))
+            wanted = (tuple(urls), int(s.get("count") or 6))
+            if urls and (self._raw.get(item["key"] + ":feedsFor") != wanted or self._ticks % 1800 == 0):
+                self._raw[key + ":feedsFor"] = wanted
+                self._background(key + ":feeds", lambda w=wanted: mediaw.fetch_feeds(list(w[0]), max(w[1], 10)))
+        if self._player is not None and self._player.kind == "podcast":
+            self._player.remember(every=15)
+
+    @Slot(str, str)
+    def playStream(self, kind, url):
+        if kind in ("radio", "podcast") and not self._stream().play(kind, url):
+            self.backend.notify.emit(self.tr("This stream can't be played"), False)
+        self._rebuild()
+
+    @Slot()
+    def stopStream(self):
+        self._stream().stop()
+        self._rebuild()
+
+    @Slot(int)
+    def seekStream(self, seconds):
+        self._stream().seek(seconds)
+        self._rebuild()
+
+    @Slot(int)
+    def setStreamVolume(self, percent):
+        self._stream().set_volume(percent)
+        self._rebuild()
+
+    @Slot(str, int)
+    def openSpotify(self, key, index):
+        item = next((i for i in self._all() if i["key"] == key), None)
+        buttons = mediaw.parse_named(item["settings"].get("playlists"), mediaw.spotify_uri) if item else []
+        if not 0 <= index < len(buttons) or not buttons[index]["ok"]:
+            return
+        uri = buttons[index]["value"]
+        from PySide6.QtDBus import QDBusConnection, QDBusInterface
+        spotify = QDBusInterface("org.mpris.MediaPlayer2.spotify", "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player",
+                                 QDBusConnection.sessionBus())
+        if spotify.isValid():
+            spotify.call("OpenUri", uri)
+        elif not QDesktopServices.openUrl(QUrl(uri)):
+            QDesktopServices.openUrl(QUrl(mediaw.spotify_web(uri)))
 
     AUDIO_TEMPLATES = {"xeneon-volumes", "xeneon-app-volumes", "xeneon-audio-output"}
 

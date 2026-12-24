@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-83, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 84)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 83)
+        # The 16 of OpenLinkHub and Quartercore's own 17-88, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 89)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 88)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -704,6 +704,82 @@ class EdgeTest(unittest.TestCase):
         self.assertTrue(wait(lambda: len(calls) == 5))
         self.assertEqual(sorted(calls), sorted([("window", "{1}"), ("desktop", "b"), ("volume", "stream", "12", 55),
                                                 ("mute", "output", "speakers"), ("default", "speakers")]))
+
+    def test_media_widgets_84_to_88(self):
+        # Fakes for the sound capture, the stream player and the internet: nothing plays or is fetched
+        from quartercore import mediawidgets as mediaw
+        calls = []
+
+        class Capture:
+            present, running = True, False
+
+            def start(self):
+                self.running = True
+
+            def stop(self):
+                self.running = False
+
+            def bars(self, count):
+                return [0.5] * count
+
+        class Player:
+            kind = url = ""
+
+            def state(self):
+                return {"present": True, "kind": self.kind, "url": self.url, "playing": bool(self.url),
+                        "position": 60, "duration": 600, "volume": 70}
+
+            def play(self, kind, url):
+                self.kind, self.url = kind, url
+                calls.append((kind, url))
+                return True
+
+            def stop(self):
+                self.kind = self.url = ""
+                calls.append("stop")
+
+            def remember(self, every=0):
+                pass
+
+        fetch_lyrics, fetch_feeds = mediaw.fetch_lyrics, mediaw.fetch_feeds
+        mediaw.fetch_lyrics = lambda key: {"synced": [{"time": 1.0, "text": "Hello"}], "plain": ""}
+        mediaw.fetch_feeds = lambda urls, count: {"shows": [mediaw.parse_feed(b"""<rss><channel><title>Show</title>
+            <item><title>Ep</title><enclosure url="https://example.org/e.mp3"/></item></channel></rss>""")],
+                                                  "errors": 0}
+        self.addCleanup(setattr, mediaw, "fetch_lyrics", fetch_lyrics)
+        self.addCleanup(setattr, mediaw, "fetch_feeds", fetch_feeds)
+        self.start(1)
+        Player.progress = mediaw.Progress(Path(self.tmp.name) / "progress.json")
+        self.edge._capture, self.edge._player = Capture(), Player()
+        self.edge.media_player.playing = {"title": "Song", "artists": ["Band"], "album": "", "length": 100,
+                                          "position": 3, "playing": True}
+        self.edge.media_player.refresh = lambda: self.edge._media_done()
+        self.edge.media_player.players = lambda: ["org.mpris.MediaPlayer2.spotify"]
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget in (84, 85, 86, 87, 88):
+            self.editor.add(widget)
+        self.editor.save()
+        podcasts = next(i for i in self.edge._all() if i["template"] == "xeneon-podcasts")
+        podcasts["settings"]["feeds"] = "https://example.org/feed.xml"
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(n).get("available") for n in (84, 85, 86, 87, 88))))
+        self.assertTrue(self.edge._capture.running)
+        self.assertTrue(wait(lambda: self.edge.spectrum[:1] == [0.5]))
+        self.assertEqual(self.data(85)["synced"][0]["text"], "Hello")
+        self.assertTrue(self.data(86)["running"])
+        self.assertEqual(self.data(88)["episodes"][0]["title"], "Ep")
+        url = self.data(87)["stations"][0]["url"]
+        self.edge.playStream("radio", url)
+        self.assertTrue(self.data(87)["stations"][0]["playing"])
+        self.edge.playStream("podcast", "https://example.org/e.mp3")
+        self.assertEqual(self.data(88)["episodes"][0]["progress"], 0.1)
+        self.edge.stopStream()
+        self.assertEqual(calls, [("radio", url), ("podcast", "https://example.org/e.mp3"), "stop"])
+        self.edge.setActive(False)
+        self.edge._spectrum_frame()
+        self.assertFalse(self.edge._capture.running)
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer
