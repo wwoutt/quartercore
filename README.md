@@ -165,6 +165,8 @@ not audited by an independent developer.
   - **Around the house** (0.36): **appliances** (time until the washing machine is
     done), **parcels** on their way, **news** headlines from any feed, **prices** of
     crypto and stocks, and **rain** in the next two hours with the Buienradar map.
+  - **Outside** (0.37): **air quality and pollen**, **sun and moon**, **travel time**
+    by car, **departures** of buses, trams and trains, and a **photo slideshow**.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

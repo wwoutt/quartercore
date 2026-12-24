@@ -3,6 +3,23 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.37.0 (2026-12-24)
+
+Five new kiosk widgets:
+
+- **Air and pollen**: the European air quality index with fine dust, ozone and NO₂,
+  and the pollen of now (Open-Meteo; pollen only in Europe).
+- **Sun and moon**: sunrise, sunset and day length with the sun's arc, and the moon
+  phase with the next full or new moon. Calculated on this computer, no internet.
+- **Travel time**: minutes by car for your own routes (public OSRM router, without
+  traffic) or from travel-time sensors of Home Assistant (Waze, Google Maps …, with
+  traffic); turns red when it takes much longer than usual.
+- **Departures**: the next buses, trams and trains at a stop, with delays, tracks and
+  cancellations, from the open timetables of Transitous (De Lijn, NMBS/SNCB, NS and
+  many more, worldwide). No account or key needed.
+- **Photos**: a slideshow of a folder on this computer (your Pictures folder by
+  default), fading from one photo to the next.
+
 ## 0.36.0 (2026-12-24)
 
 Five new kiosk widgets:
