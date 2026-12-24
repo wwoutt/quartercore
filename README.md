@@ -159,6 +159,9 @@ not audited by an independent developer.
     monitor** for your own addresses, **TrueNAS** pools and alerts, **camera
     images** from Frigate or Home Assistant and a **doorbell** that shows the camera
     when it rings.
+  - **Home Assistant** (0.35): **energy** (solar, grid, battery, home), a
+    **thermostat** with plus and minus, **lights per room**, **scenes** as buttons and
+    **who is home**.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

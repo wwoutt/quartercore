@@ -3,6 +3,25 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.35.0 (2026-12-24)
+
+Five new kiosk widgets for Home Assistant:
+
+- **Energy**: solar, the grid (to or from it) and the battery now, the home's use,
+  and today's solar energy, import, export and how much you used yourself. You
+  choose the power sensors (W or kW).
+- **Thermostat**: the temperature now, the target with big minus and plus buttons
+  and the modes (off, heat, auto …). Several taps in a row are one change.
+- **Lights per room**: one button per Home Assistant area with lights, lit with how
+  many are on; a tap turns the room on or off.
+- **Scenes**: your scenes (and scripts) as buttons; the one that ran last lights up.
+  Empty: every scene.
+- **Who is home**: the people of Home Assistant with their picture, the ones at home
+  lit, the others with their zone.
+
+Fixed: the doorbell widget of 0.34.0 always said to choose entities, because the
+general Home Assistant widget took it over.
+
 ## 0.34.0 (2026-12-24)
 
 Five new kiosk widgets for the internet and the home lab:
