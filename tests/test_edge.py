@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-108, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 109)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 108)
+        # The 16 of OpenLinkHub and Quartercore's own 17-113, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 114)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 113)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -923,6 +923,47 @@ class EdgeTest(unittest.TestCase):
         self.edge.openLink("javascript:alert(1)")
         self.edge.openLink("https://a")
         self.assertEqual(opened, ["https://a"])
+
+    def test_around_widgets_109_to_113(self):
+        # Fakes for the air, the routes and the timetable; the photos come from a folder made here
+        from quartercore import aroundwidgets as around
+        saved = around.fetch_air, around.geocode, around.fetch_route, around.find_stop, around.fetch_departures
+        around.fetch_air = lambda lat, lon: {"european_aqi": 18, "grass_pollen": 3}
+        around.geocode = lambda text, kind=None: (51.0, 3.7, text)
+        around.fetch_route = lambda a, b: {"minutes": 42, "km": 55.0}
+        around.find_stop = lambda text: ("be:1", "Gent-Sint-Pieters")
+        around.fetch_departures = lambda stop, count: [{"line": "T4", "to": "Moscou", "mode": "TRAM",
+                                                        "time": time.time() + 300, "delay": 0, "realTime": True,
+                                                        "cancelled": False, "track": "", "color": "", "textColor": ""}]
+
+        def restore():
+            (around.fetch_air, around.geocode, around.fetch_route, around.find_stop,
+             around.fetch_departures) = saved
+        self.addCleanup(restore)
+        photos = tempfile.TemporaryDirectory()
+        self.addCleanup(photos.cleanup)
+        Path(photos.name, "one.jpg").write_bytes(b"x")
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget in (109, 110, 111, 112, 113):
+            self.editor.add(widget)
+        self.editor.save()
+        for item in self.edge._all():
+            if item["template"] == "xeneon-travel":
+                item["settings"]["routes"] = "Work=Home > Office"
+            elif item["template"] == "xeneon-departures":
+                item["settings"]["stop"] = "Gent"
+            elif item["template"] == "xeneon-photos":
+                item["settings"]["folder"] = photos.name
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(n).get("available") for n in (109, 110, 111, 112, 113))))
+        self.assertEqual(self.data(109)["level"], "good")
+        self.assertIn(self.data(110)["moon"]["phase"], around.PHASES)
+        self.assertEqual(self.data(111)["routes"][0]["minutes"], 42)
+        self.assertEqual(self.data(112)["stop"], "Gent-Sint-Pieters")
+        self.assertTrue(self.data(113)["photo"].endswith("one.jpg"))
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

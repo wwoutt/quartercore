@@ -44,6 +44,8 @@
 #   scenes, presence
 # Modified by wwoutt, 2026-12-24: widgets 104-108 (hawidgets.py, infowidgets.py): appliances, parcels,
 #   news, prices, rain
+# Modified by wwoutt, 2026-12-24: widgets 109-113 (aroundwidgets.py): air and pollen, sun and moon, travel
+#   time, departures, photos
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -81,6 +83,7 @@ from . import netwidgets as net
 from . import homelabwidgets as homelab
 from . import hawidgets as haw
 from . import infowidgets as info
+from . import aroundwidgets as around
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -304,13 +307,24 @@ WIDGET_DEFAULTS = {
           "crypto": "bitcoin, ethereum", "currency": "eur", "stocks": "", "refreshMinutes": 5},
     108: {"name": "Rain", "template": "xeneon-rain", "headerText": "Rain", "dataColor": "#38bdf8",
           "sameAsWeather": True, "latitude": 40.7128, "longitude": -74.006, "radar": "auto"},
+    109: {"name": "Air and Pollen", "template": "xeneon-air", "headerText": "Air", "dataColor": "#4ade80",
+          "sameAsWeather": True, "latitude": 40.7128, "longitude": -74.006},
+    110: {"name": "Sun and Moon", "template": "xeneon-sun-moon", "headerText": "Sun and moon", "dataColor": "#fbbf24",
+          "sameAsWeather": True, "latitude": 40.7128, "longitude": -74.006},
+    111: {"name": "Travel Time", "template": "xeneon-travel", "headerText": "Travel time", "dataColor": "#38bdf8",
+          "routes": "", "travelEntities": "", "usualMinutes": 0, "refreshMinutes": 10},
+    112: {"name": "Departures", "template": "xeneon-departures", "headerText": "Departures", "dataColor": "#f59e0b",
+          "stop": "", "only": "all", "count": 6},
+    113: {"name": "Photos", "template": "xeneon-photos", "headerText": "", "dataColor": "#a78bfa",
+          "folder": "", "seconds": 15, "shuffle": True, "showName": False},
 }
 HA_VIEWS = {"xeneon-ha-energy", "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence",
             "xeneon-appliances", "xeneon-parcels"}
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons", "xeneon-doorbell", "xeneon-ha-energy",
                             "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence",
                             "xeneon-appliances", "xeneon-parcels"}
-INFO_TEMPLATES = {"xeneon-news", "xeneon-prices", "xeneon-rain"}
+INFO_TEMPLATES = {"xeneon-news", "xeneon-prices", "xeneon-rain", "xeneon-air", "xeneon-travel", "xeneon-departures",
+                  "xeneon-photos"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
 DEFAULT_AREAS = {1: 1, 2: 2, 3: 6, 4: 7, 5: 8, 6: 9, 9: 3, 10: 5, 11: 4}
 # Where the upstream page (web/xeneon.html) puts each area, in grid cells:
@@ -1021,6 +1035,9 @@ class Edge(QObject):
         self._truenas = homelab.TrueNas()
         self._doorbells = {}
         self._appliances_running = {}
+        self._places = {}
+        self._stops = {}
+        self._photo_index = {}
         self._player = None
         self._spectrum = []
         self.spectrum_timer = QTimer(self, interval=50, timeout=self._spectrum_frame)
@@ -1368,6 +1385,20 @@ class Edge(QObject):
                 out[key] = info.news_view(s, raw.get(key + ":news"))
             elif t == "xeneon-prices":
                 out[key] = info.prices_view(s, raw.get(key + ":prices"))
+            elif t == "xeneon-air":
+                out[key] = around.air_view(raw.get(key + ":air")) if self._rain_place(s)[0] is not None \
+                    else {"available": False, "reason": "notSet"}
+            elif t == "xeneon-sun-moon":
+                out[key] = around.sun_view(*self._rain_place(s), offset=self._place_offset(s))
+            elif t == "xeneon-travel":
+                ha = self.home_assistant
+                entities = haw.entities(s.get("travelEntities"), count=4)
+                states = [(e, ha.state(e)) for e in entities] if ha is not None and ha.configured else []
+                out[key] = around.travel_view(s, raw.get(key + ":travel"), [(e, st) for e, st in states if st])
+            elif t == "xeneon-departures":
+                out[key] = around.departures_view(s, raw.get(key + ":departures"))
+            elif t == "xeneon-photos":
+                out[key] = around.photos_view(s, raw.get(key + ":photos"), self._photo_index.get(key, 0))
             elif t == "xeneon-rain":
                 place = self._rain_place(s)
                 out[key] = info.rain_view(raw.get(key + ":rain"), info.radar_region(s, *place),
@@ -1908,6 +1939,21 @@ class Edge(QObject):
         except (TypeError, ValueError):
             return None, None
 
+    def _place_offset(self, settings):
+        """Seconds east of UTC at the widget's place: the weather widget's (Open-Meteo says it), else a
+        guess from the longitude when the place is far from this computer's own time zone."""
+        if settings.get("sameAsWeather", True):
+            for item in self._all():
+                if item.get("template") == "xeneon-weather":
+                    offset = (self._raw.get("weather:" + item["key"]) or {}).get("utcOffset")
+                    if offset is not None:
+                        return offset
+        latitude, longitude = self._rain_place(settings)
+        here = datetime.now().astimezone().utcoffset().total_seconds()
+        if longitude is not None and abs(longitude * 240 - here) > 2 * 3600:
+            return round(longitude / 15) * 3600
+        return here
+
     def _tick_info(self, items):
         """Widgets 106-108: the news feed, prices and rain, each on its own interval."""
         for item in items:
@@ -1931,6 +1977,55 @@ class Edge(QObject):
                         except Exception:
                             return dict(before, error=True)
                     self._background(key + ":prices", read)
+            elif t == "xeneon-air":
+                latitude, longitude = self._rain_place(s)
+                if latitude is not None and (self._ticks % 1800 == 0 or key + ":air" not in self._raw):
+                    def read(where=(latitude, longitude), before=self._raw.get(key + ":air") or {}):
+                        try:
+                            return {"current": around.fetch_air(*where)}
+                        except Exception:
+                            return dict(before, error=True)
+                    self._background(key + ":air", read)
+            elif t == "xeneon-travel":
+                every = 60 * max(5, int(s.get("refreshMinutes") or 10))
+                routes = around.parse_routes(s.get("routes"))
+                if routes and (self._ticks % every == 0 or key + ":travel" not in self._raw):
+                    def read(routes=routes, before=self._raw.get(key + ":travel") or {}):
+                        out = {}
+                        for r in routes:
+                            k = r["from"] + ">" + r["to"]
+                            try:
+                                ends = [self._places.get(p) or self._places.setdefault(p, around.geocode(p))
+                                        for p in (r["from"], r["to"])]
+                                out[k] = around.fetch_route(*ends) if all(ends) else {"missing": True}
+                            except Exception:
+                                out[k] = before.get(k) or {"missing": True}
+                            out[k] = out[k] or {"missing": True}
+                        return out
+                    self._background(key + ":travel", read)
+            elif t == "xeneon-departures" and (s.get("stop") or "").strip():
+                if self._ticks % 60 == 0 or key + ":departures" not in self._raw:
+                    def read(stop=s["stop"].strip(), count=int(s.get("count") or 6),
+                             before=self._raw.get(key + ":departures") or {}):
+                        try:
+                            if stop not in self._stops:
+                                self._stops[stop] = around.find_stop(stop)
+                            found = self._stops[stop]
+                            if not found:
+                                del self._stops[stop]
+                                return {"noStop": True}
+                            return {"stopName": found[1], "departures": around.fetch_departures(found[0], count)}
+                        except Exception:
+                            return dict(before, error=True)
+                    self._background(key + ":departures", read)
+            elif t == "xeneon-photos":
+                if self._ticks % 600 == 0 or key + ":photos" not in self._raw:
+                    self._background(key + ":photos", lambda folder=around.photo_folder(s.get("folder")):
+                                     around.scan_photos(folder))
+                photos = self._raw.get(key + ":photos") or []
+                if photos and self._ticks % max(3, int(s.get("seconds") or 15)) == 0:
+                    self._photo_index[key] = around.next_photo(self._photo_index.get(key, 0), len(photos),
+                                                               s.get("shuffle", True))
             elif t == "xeneon-rain":
                 latitude, longitude = self._rain_place(s)
                 if latitude is None:
@@ -2596,6 +2691,7 @@ class Edge(QObject):
         try:
             view = weather_view(json.loads(raw), settings)
             view["condition"] = self.tr(view["condition"])
+            view["utcOffset"] = json.loads(raw).get("utc_offset_seconds")    # the sun widget's clock
         except (ValueError, TypeError, AttributeError):
             view = {"available": False}
         self._raw["weather:" + key] = view

@@ -22,6 +22,7 @@
 # Modified by wwoutt, 2026-12-24: settings of widgets 94-98
 # Modified by wwoutt, 2026-12-24: settings of widgets 99-103
 # Modified by wwoutt, 2026-12-24: settings of widgets 104-108
+# Modified by wwoutt, 2026-12-24: settings of widgets 109-113
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -499,6 +500,38 @@ FIELDS = {
         {"name": "radar", "label": N_("Rain map (Buienradar)"), "kind": "choice",
          "choices": [{"value": "auto", "name": N_("By the place")}, {"value": "NL", "name": N_("Netherlands")},
                      {"value": "BE", "name": N_("Belgium")}, {"value": "none", "name": N_("No map")}]}],
+    "xeneon-air": [DATA_COLOR, HEADER,
+        {"name": "sameAsWeather", "label": N_("Same place as the weather widget"), "kind": "bool"},
+        {"name": "latitude", "label": N_("Latitude"), "kind": "float", "min": -90, "max": 90},
+        {"name": "longitude", "label": N_("Longitude"), "kind": "float", "min": -180, "max": 180}],
+    "xeneon-sun-moon": [DATA_COLOR, HEADER,
+        {"name": "sameAsWeather", "label": N_("Same place as the weather widget"), "kind": "bool"},
+        {"name": "latitude", "label": N_("Latitude"), "kind": "float", "min": -90, "max": 90},
+        {"name": "longitude", "label": N_("Longitude"), "kind": "float", "min": -180, "max": 180}],
+    "xeneon-travel": [
+        DATA_COLOR, HEADER,
+        {"name": "routes", "label": N_("Routes: Name=from > to | … (addresses, places or lat,lon; by car, without traffic)"),
+         "kind": "text", "max": 2000, "optional": True},
+        {"name": "travelEntities", "label": N_("Or travel-time sensors of Home Assistant, with traffic (Waze, Google Maps …)"),
+         "kind": "text", "max": 1000, "optional": True},
+        {"name": "usualMinutes", "label": N_("Usual minutes (more than 20 % longer turns red; 0: off)"), "kind": "int",
+         "min": 0, "max": 600},
+        {"name": "refreshMinutes", "label": N_("Refresh every (minutes)"), "kind": "int", "min": 5, "max": 120}],
+    "xeneon-departures": [
+        DATA_COLOR, HEADER,
+        {"name": "stop", "label": N_("Stop or station (name, as in the timetable)"), "kind": "text", "max": 200,
+         "optional": True},
+        {"name": "only", "label": N_("Show"), "kind": "choice",
+         "choices": [{"value": "all", "name": N_("Everything")}, {"value": "train", "name": N_("Trains and metro")},
+                     {"value": "local", "name": N_("Bus and tram")}]},
+        {"name": "count", "label": N_("Departures"), "kind": "int", "min": 1, "max": 12}],
+    "xeneon-photos": [
+        DATA_COLOR, dict(HEADER, optional=True),
+        {"name": "folder", "label": N_("Folder (empty: your Pictures folder)"), "kind": "text", "max": 1000,
+         "optional": True},
+        {"name": "seconds", "label": N_("Next photo after (seconds)"), "kind": "int", "min": 3, "max": 3600},
+        {"name": "shuffle", "label": N_("Random order"), "kind": "bool"},
+        {"name": "showName", "label": N_("Show the file name"), "kind": "bool"}],
     "xeneon-external-ip": [
         DATA_COLOR, HEADER, {"name": "hideIp", "label": N_("Hide the address until tapped"), "kind": "bool"}],
     "xeneon-ping-monitor": [
