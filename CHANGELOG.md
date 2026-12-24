@@ -3,6 +3,24 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.30.0 (2026-12-24)
+
+Five new kiosk widgets for the day and for starting things:
+
+- **Date and week**: the day, the ISO week number and how far the year is.
+- **Countdown**: days (and on the last day hours) until a date of your own, such
+  as a holiday; with "every year" it counts to the next birthday and shows the age.
+- **Today's timeline**: today's appointments as blocks on the hours, side by side
+  when they overlap, with a line at the time now. Same sources as the next
+  appointment widget: an iCalendar link or a Home Assistant calendar.
+- **Shortcut buttons**: one tap for a key combination (`keys:ctrl+shift+t`), a KDE
+  shortcut (`kde:kwin/Overview`), a command (`run:konsole`) or a link
+  (`open:https://…`). Key combinations need ydotool with its daemon (`ydotoold`)
+  on Wayland, or xdotool on X11; the button says so when neither is there.
+  Commands start without a shell.
+- **App launcher**: your apps with their own icons from the icon theme
+  (`org.kde.konsole, firefox, steam`); a tap starts one.
+
 ## 0.29.0 (2026-12-23)
 
 Five new kiosk widgets for the desk:

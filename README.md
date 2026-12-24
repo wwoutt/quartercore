@@ -143,6 +143,10 @@ not audited by an independent developer.
     **next appointment** (iCal link or Home Assistant), **unread mail** (IMAP)
     and **world clocks**. The clipboard widget shows what you copy on the
     screen, so mind passwords.
+  - **Day and start** (0.30): **date and week number**, a **countdown** to a
+    date of your own (also yearly birthdays), **today's timeline**,
+    **shortcut buttons** (key combinations, KDE shortcuts, commands, links) and
+    an **app launcher** with the apps' own icons.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
