@@ -152,6 +152,9 @@ not audited by an independent developer.
   - **Music and listening** (0.32): a **music spectrum**, **lyrics** of the song
     now (from LRCLIB), **Spotify playlists** as buttons, **internet radio** and
     **podcasts** that remember how far you got.
+  - **Microphone and network** (0.33): a live **microphone level**, a **speed
+    test** on a tap, the **devices in your network**, your **wifi or wired
+    connection** and your **VPN / Tailscale** state.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

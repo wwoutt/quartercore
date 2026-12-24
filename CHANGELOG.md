@@ -3,6 +3,24 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.33.0 (2026-12-24)
+
+Five new kiosk widgets for the microphone and the network:
+
+- **Microphone level**: a live meter of the default microphone with its peak, a
+  mute button and "too loud" when it clips. Read with `parec` or `pw-record`; the
+  sound stays on this computer.
+- **Speed test**: latency, download and upload on a tap, through Cloudflare's speed
+  test (speed.cloudflare.com). Nothing is sent until you tap; the last result
+  stays.
+- **Network devices**: the devices your computer has seen in the network lately
+  (the kernel's neighbour table, `ip neigh`; no scan is sent), the ones online lit,
+  with names from reverse DNS or your own (`NAS=192.168.1.10`).
+- **Connection**: the wifi network, signal bars, band and speed (NetworkManager, or
+  `/proc/net/wireless`), or the wired link and its speed, with the IP address.
+- **VPN**: whether a VPN is on, Tailscale's state with its devices online and exit
+  node, and NetworkManager VPNs (WireGuard too) that switch on and off with a tap.
+
 ## 0.32.0 (2026-12-24)
 
 Five new kiosk widgets for music and listening:
