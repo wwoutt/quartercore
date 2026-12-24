@@ -42,6 +42,8 @@
 #   cameras, doorbell
 # Modified by wwoutt, 2026-12-24: widgets 99-103 (hawidgets.py): energy, thermostat, lights per room,
 #   scenes, presence
+# Modified by wwoutt, 2026-12-24: widgets 104-108 (hawidgets.py, infowidgets.py): appliances, parcels,
+#   news, prices, rain
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -78,6 +80,7 @@ from . import mediawidgets as mediaw
 from . import netwidgets as net
 from . import homelabwidgets as homelab
 from . import hawidgets as haw
+from . import infowidgets as info
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -291,10 +294,23 @@ WIDGET_DEFAULTS = {
           "scenes": "", "refreshSeconds": 5},
     103: {"name": "Who Is Home", "template": "xeneon-presence", "headerText": "Home", "dataColor": "#4ade80",
           "people": "", "refreshSeconds": 10},
+    104: {"name": "Appliances", "template": "xeneon-appliances", "headerText": "Appliances", "dataColor": "#38bdf8",
+          "appliances": "", "notifyDone": True, "refreshSeconds": 10},
+    105: {"name": "Parcels", "template": "xeneon-parcels", "headerText": "Parcels", "dataColor": "#f59e0b",
+          "parcelEntities": "", "refreshSeconds": 60},
+    106: {"name": "News", "template": "xeneon-news", "headerText": "News", "dataColor": "#f87171",
+          "feedUrl": "https://feeds.bbci.co.uk/news/world/rss.xml", "count": 6, "refreshMinutes": 15},
+    107: {"name": "Prices", "template": "xeneon-prices", "headerText": "Prices", "dataColor": "#4ade80",
+          "crypto": "bitcoin, ethereum", "currency": "eur", "stocks": "", "refreshMinutes": 5},
+    108: {"name": "Rain", "template": "xeneon-rain", "headerText": "Rain", "dataColor": "#38bdf8",
+          "sameAsWeather": True, "latitude": 40.7128, "longitude": -74.006, "radar": "auto"},
 }
-HA_VIEWS = {"xeneon-ha-energy", "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence"}
+HA_VIEWS = {"xeneon-ha-energy", "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence",
+            "xeneon-appliances", "xeneon-parcels"}
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons", "xeneon-doorbell", "xeneon-ha-energy",
-                            "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence"}
+                            "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence",
+                            "xeneon-appliances", "xeneon-parcels"}
+INFO_TEMPLATES = {"xeneon-news", "xeneon-prices", "xeneon-rain"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
 DEFAULT_AREAS = {1: 1, 2: 2, 3: 6, 4: 7, 5: 8, 6: 9, 9: 3, 10: 5, 11: 4}
 # Where the upstream page (web/xeneon.html) puts each area, in grid cells:
@@ -1004,6 +1020,7 @@ class Edge(QObject):
         self._ping_monitors = {}
         self._truenas = homelab.TrueNas()
         self._doorbells = {}
+        self._appliances_running = {}
         self._player = None
         self._spectrum = []
         self.spectrum_timer = QTimer(self, interval=50, timeout=self._spectrum_frame)
@@ -1347,6 +1364,14 @@ class Edge(QObject):
                 out[key] = launch.launcher_view(apps, missing)
             elif t in HA_VIEWS:
                 out[key] = self._ha_widget(t, key, s)
+            elif t == "xeneon-news":
+                out[key] = info.news_view(s, raw.get(key + ":news"))
+            elif t == "xeneon-prices":
+                out[key] = info.prices_view(s, raw.get(key + ":prices"))
+            elif t == "xeneon-rain":
+                place = self._rain_place(s)
+                out[key] = info.rain_view(raw.get(key + ":rain"), info.radar_region(s, *place),
+                                          raw.get(key + ":radar") or "")
             elif t == "xeneon-external-ip":
                 out[key] = homelab.external_view(raw.get("externalIp"), s)
             elif t == "xeneon-ping-monitor":
@@ -1694,6 +1719,8 @@ class Edge(QObject):
         self._tick_net(templates)
         self._tick_homelab(items, templates)
         self._tick_ha(items)
+        if templates & INFO_TEMPLATES:
+            self._tick_info(items)
         if "xeneon-lyrics" in templates:
             track = mediaw.track_key(self._raw.get("media"))
             if track and (self._raw.get("lyrics") or (None,))[0] != track and "lyrics" not in self._busy:
@@ -1781,6 +1808,12 @@ class Edge(QObject):
             return haw.rooms_view(s, self._raw.get(key + ":rooms"), state, configured)
         if t == "xeneon-ha-scenes":
             return haw.scenes_view(s, states, configured)
+        if t == "xeneon-appliances":
+            view = haw.appliances_view(s, states, configured)
+            self._appliances_done(key, s, view)
+            return view
+        if t == "xeneon-parcels":
+            return haw.parcels_view(s, states, configured)
         return haw.presence_view(s, states, configured, self._raw.get("presencePictures") or {})
 
     def _tick_ha(self, items):
@@ -1850,6 +1883,81 @@ class Edge(QObject):
         if self.home_assistant is not None and entity.split(".")[0] in ("scene", "script") and \
                 haw.ENTITY.fullmatch(entity):
             self.home_assistant.call(entity.split(".")[0], "turn_on", {"entity_id": entity})
+
+    def _appliances_done(self, key, settings, view):
+        """A message when a machine that was running is done (only once per run)."""
+        running = {a["entity"] for a in view.get("appliances") or [] if a["running"]}
+        before = self._appliances_running.get(key)
+        self._appliances_running[key] = running
+        if before is None or not settings.get("notifyDone", True):
+            return
+        for a in view.get("appliances") or []:
+            if a["entity"] in before and not a["running"]:
+                self.backend.notify.emit(self.tr("%1 is done").replace("%1", a["name"]), True)
+
+    def _rain_place(self, settings):
+        """(latitude, longitude) of the rain widget: the weather widget's place when asked and there is one."""
+        if settings.get("sameAsWeather", True):
+            for item in self._all():
+                s = item.get("settings") or {}
+                if item.get("template") == "xeneon-weather" and s.get("latitude") is not None \
+                        and s.get("longitude") is not None:
+                    return float(s["latitude"]), float(s["longitude"])
+        try:
+            return float(settings.get("latitude")), float(settings.get("longitude"))
+        except (TypeError, ValueError):
+            return None, None
+
+    def _tick_info(self, items):
+        """Widgets 106-108: the news feed, prices and rain, each on its own interval."""
+        for item in items:
+            t, s, key = item["template"], item["settings"], item["key"]
+            if t == "xeneon-news" and info.feed_url(s.get("feedUrl")):
+                every = 60 * max(5, int(s.get("refreshMinutes") or 15))
+                if self._ticks % every == 0 or key + ":news" not in self._raw:
+                    def read(url=info.feed_url(s["feedUrl"]), count=max(1, min(12, int(s.get("count") or 6))),
+                             before=self._raw.get(key + ":news") or {}):
+                        try:
+                            return info.fetch_feed(url, count)
+                        except Exception:
+                            return dict(before, error=True)
+                    self._background(key + ":news", read)
+            elif t == "xeneon-prices":
+                every = 60 * max(2, int(s.get("refreshMinutes") or 5))
+                if self._ticks % every == 0 or key + ":prices" not in self._raw:
+                    def read(st=dict(s), before=self._raw.get(key + ":prices") or {}):
+                        try:
+                            return info.fetch_prices(st)
+                        except Exception:
+                            return dict(before, error=True)
+                    self._background(key + ":prices", read)
+            elif t == "xeneon-rain":
+                latitude, longitude = self._rain_place(s)
+                if latitude is None:
+                    continue
+                region = info.radar_region(s, latitude, longitude)
+                if self._ticks % 300 == 0 or key + ":rain" not in self._raw:
+                    def read(base=self.weather_url, where=(latitude, longitude),
+                             before=self._raw.get(key + ":rain") or {}):
+                        try:
+                            return {"slots": info.fetch_rain(base, *where)}
+                        except Exception:
+                            return dict(before, error=True)
+                    self._background(key + ":rain", read)
+                if region and (self._ticks % 300 == 0 or key + ":radar" not in self._raw):
+                    def read_radar(k=key, region=region):
+                        try:
+                            homelab.SNAPSHOTS.put("radar/" + k, info.fetch_radar(region))
+                            return "radar/%s?%d" % (k, int(time.time()))
+                        except Exception:
+                            return self._raw.get(k + ":radar") or ""
+                    self._background(key + ":radar", read_radar)
+
+    @Slot(str)
+    def openLink(self, link):
+        """A headline of the news widget, in the browser of the desktop (http and https only)."""
+        if re.match(r"https?://", link or ""):
+            QDesktopServices.openUrl(QUrl(link))
 
     def _ha_login(self):
         """(address, token, names) of Home Assistant for the camera readers, None when not set."""

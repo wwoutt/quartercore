@@ -21,6 +21,7 @@
 # Modified by wwoutt, 2026-12-24: settings of widgets 89-93
 # Modified by wwoutt, 2026-12-24: settings of widgets 94-98
 # Modified by wwoutt, 2026-12-24: settings of widgets 99-103
+# Modified by wwoutt, 2026-12-24: settings of widgets 104-108
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -465,6 +466,39 @@ FIELDS = {
         {"name": "people", "label": N_("People (person.…; empty: everyone)"), "kind": "text", "max": 1000,
          "optional": True},
         {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 2, "max": 300}],
+    "xeneon-appliances": [
+        DATA_COLOR, HEADER,
+        {"name": "appliances", "label": N_("Appliances: remaining-time, end-time or status sensors (sensor.…)"),
+         "kind": "text", "max": 1000, "optional": True},
+        {"name": "notifyDone", "label": N_("Show a message when one is done"), "kind": "bool"},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 2, "max": 300}],
+    "xeneon-parcels": [
+        DATA_COLOR, HEADER,
+        {"name": "parcelEntities", "label": N_("Parcel sensors of Home Assistant (PostNL, DHL, 17TRACK, Parcel …)"),
+         "kind": "text", "max": 1000, "optional": True},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 5, "max": 600}],
+    "xeneon-news": [
+        DATA_COLOR, HEADER,
+        {"name": "feedUrl", "label": N_("News feed (RSS or Atom address)"), "kind": "text", "max": 500,
+         "optional": True},
+        {"name": "count", "label": N_("Headlines"), "kind": "int", "min": 1, "max": 12},
+        {"name": "refreshMinutes", "label": N_("Refresh every (minutes)"), "kind": "int", "min": 5, "max": 240}],
+    "xeneon-prices": [
+        DATA_COLOR, HEADER,
+        {"name": "crypto", "label": N_("Crypto (CoinGecko names: bitcoin, ethereum …)"), "kind": "text", "max": 500,
+         "optional": True},
+        {"name": "currency", "label": N_("Currency for crypto (eur, usd …)"), "kind": "text", "max": 3},
+        {"name": "stocks", "label": N_("Stocks (Yahoo Finance symbols: AAPL, ASML.AS …)"), "kind": "text",
+         "max": 500, "optional": True},
+        {"name": "refreshMinutes", "label": N_("Refresh every (minutes)"), "kind": "int", "min": 2, "max": 240}],
+    "xeneon-rain": [
+        DATA_COLOR, HEADER,
+        {"name": "sameAsWeather", "label": N_("Same place as the weather widget"), "kind": "bool"},
+        {"name": "latitude", "label": N_("Latitude"), "kind": "float", "min": -90, "max": 90},
+        {"name": "longitude", "label": N_("Longitude"), "kind": "float", "min": -180, "max": 180},
+        {"name": "radar", "label": N_("Rain map (Buienradar)"), "kind": "choice",
+         "choices": [{"value": "auto", "name": N_("By the place")}, {"value": "NL", "name": N_("Netherlands")},
+                     {"value": "BE", "name": N_("Belgium")}, {"value": "none", "name": N_("No map")}]}],
     "xeneon-external-ip": [
         DATA_COLOR, HEADER, {"name": "hideIp", "label": N_("Hide the address until tapped"), "kind": "bool"}],
     "xeneon-ping-monitor": [

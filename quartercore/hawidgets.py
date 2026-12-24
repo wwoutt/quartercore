@@ -1,5 +1,6 @@
 # What the XENEON EDGE widgets 99-103 show from Home Assistant
 # Author: wwoutt (2026-12-24), written by Claude (Anthropic)
+# Modified by wwoutt, 2026-12-24: appliances (104) and parcels (105)
 # License: GPL-3.0 or later
 #
 # Energy (99: solar, grid and home use), a thermostat with plus and minus (100), the lights per
@@ -227,3 +228,97 @@ def picture_path(state):
     """The entity_picture of a person: a path on Home Assistant, never another host."""
     path = str(_attributes(state).get("entity_picture") or "")
     return path if path.startswith("/") and not path.startswith("//") else ""
+
+
+# --- washing machine, dishwasher, dryer (104) ---
+
+IDLE = {"off", "idle", "standby", "finished", "done", "ready", "end", "complete", "completed", "inactive",
+        "not_running", "unavailable", "unknown", "", "0", "none", "stop", "stopped"}
+DONE = {"finished", "done", "end", "complete", "completed", "ready"}
+
+
+def _minutes_left(state, now):
+    """A remaining-time sensor (min, h, s) or an end time (an ISO timestamp); None when neither."""
+    value = number(state)
+    if value is not None:
+        unit = str(_attributes(state).get("unit_of_measurement") or "min").lower()
+        factor = {"h": 60, "hours": 60, "s": 1 / 60, "sec": 1 / 60, "seconds": 1 / 60}.get(unit, 1)
+        return max(0.0, value * factor)
+    text = str((state or {}).get("state") or "")
+    if re.match(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", text):
+        return max(0.0, -_age(text, now) / 60)
+    return None
+
+
+def appliance(entity, state, now):
+    left = _minutes_left(state, now)
+    text = str((state or {}).get("state") or "").lower()
+    if left is not None:
+        running = left > 0
+        done = not running
+    else:
+        running = text not in IDLE
+        done = text in DONE
+    return {"entity": entity, "name": name_of(entity, state), "running": running, "done": done,
+            "minutesLeft": None if left is None else round(left),
+            "endsAt": now + left * 60 if left else None, "state": "" if left is not None else text.replace("_", " ")}
+
+
+def appliances_view(settings, states, configured, now=None):
+    if not configured:
+        return {"available": False, "reason": "noHomeAssistant"}
+    chosen = entities(settings.get("appliances"), count=6)
+    if not chosen:
+        return {"available": False, "reason": "notSet"}
+    now = time.time() if now is None else now
+    out = [appliance(e, states.get(e), now) for e in chosen if states.get(e)]
+    if not out:
+        return {"available": False, "reason": "unavailable"}
+    return {"available": True, "appliances": out, "running": sum(a["running"] for a in out)}
+
+
+# --- parcels (105) ---
+
+LIST_KEYS = ("packages", "parcels", "shipments", "enroute", "en_route", "delivery", "deliveries")
+NAME_KEYS = ("friendly_name", "name", "title", "description", "sender", "tracking_number", "key")
+STATUS_KEYS = ("status", "info_text", "info", "state", "delivery_status", "status_message")
+WHEN_KEYS = ("expected_delivery", "planned_date", "delivery_date", "eta", "expected", "planned_from")
+
+
+def _first(entry, keys):
+    for k in keys:
+        if entry.get(k) not in (None, ""):
+            return str(entry[k])[:120]
+    return ""
+
+
+def parcels_of(entity, state):
+    """A list attribute (17TRACK, PostNL, Parcel …) gives one row per parcel; else the sensor itself."""
+    attributes = _attributes(state)
+    for k in LIST_KEYS:
+        found = attributes.get(k)
+        if isinstance(found, list):
+            return [{"name": _first(p, NAME_KEYS) or name_of(entity, state), "status": _first(p, STATUS_KEYS),
+                     "when": _first(p, WHEN_KEYS)} for p in found if isinstance(p, dict)]
+    value = number(state)
+    if value is not None:
+        return [{"name": name_of(entity, state), "count": int(value), "status": "", "when": ""}] if value else []
+    text = str((state or {}).get("state") or "")
+    if text in ("", "unknown", "unavailable", "none", "None"):
+        return []
+    return [{"name": name_of(entity, state), "status": text[:120], "when": ""}]
+
+
+def parcels_view(settings, states, configured):
+    if not configured:
+        return {"available": False, "reason": "noHomeAssistant"}
+    chosen = entities(settings.get("parcelEntities"), count=8)
+    if not chosen:
+        return {"available": False, "reason": "notSet"}
+    if not any(states.get(e) for e in chosen):
+        return {"available": False, "reason": "unavailable"}
+    out = []
+    for e in chosen:
+        out += parcels_of(e, states.get(e))
+    count = sum(p.get("count", 1) for p in out)
+    return {"available": True, "parcels": out[:12], "count": count}

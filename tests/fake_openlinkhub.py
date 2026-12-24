@@ -7,6 +7,7 @@
 
 import copy
 import json
+import time
 import os
 import sys
 import threading
@@ -411,6 +412,11 @@ class Handler(BaseHTTPRequestHandler):
         elif path.startswith("/geocoding"):
             self.reply({"results": [{"name": "Utrecht", "country": "Nederland", "admin1": "Utrecht",
                                      "latitude": 52.09, "longitude": 5.12}]})
+        elif path.startswith("/weather") and "minutely_15" in path:
+            start = int(time.time()) // 900 * 900                 # rain from half an hour on, in UTC
+            self.reply({"utc_offset_seconds": 0, "minutely_15": {
+                "time": [time.strftime("%Y-%m-%dT%H:%M", time.gmtime(start + 900 * i)) for i in range(9)],
+                "precipitation": [0, 0, 0.3, 0.6, 0.2, 0, 0, 0, 0]}})
         elif path.startswith("/weather"):
             self.reply({"current": {"temperature_2m": 12.4, "apparent_temperature": 10.1, "relative_humidity_2m": 81,
                                     "weather_code": 3, "wind_speed_10m": 14.2, "is_day": 1,

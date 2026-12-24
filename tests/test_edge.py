@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-103, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 104)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 103)
+        # The 16 of OpenLinkHub and Quartercore's own 17-108, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 109)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 108)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -886,6 +886,43 @@ class EdgeTest(unittest.TestCase):
         self.assertEqual(self.data(96)["host"], "nas")
         self.assertEqual(self.data(97)["cameras"][0]["name"], "cam")
         self.assertFalse(self.data(98)["available"])
+
+    def test_info_widgets_106_to_108(self):
+        # Fakes for the feed, the prices and the radar map; the rain comes from the fake Open-Meteo
+        from quartercore import infowidgets as info
+        saved = info.fetch_feed, info.fetch_prices, info.fetch_radar
+        info.fetch_feed = lambda url, count: {"title": "Feed", "items": [{"title": "Hello", "link": "https://a",
+                                                                          "time": 0}]}
+        info.fetch_prices = lambda settings: {"prices": [{"name": "Bitcoin", "symbol": "bitcoin", "price": 1,
+                                                          "change": 2, "currency": "EUR"}], "at": 1}
+        info.fetch_radar = lambda region: b"PNG"
+        self.addCleanup(lambda: setattr(info, "fetch_feed", saved[0]) or setattr(info, "fetch_prices", saved[1])
+                        or setattr(info, "fetch_radar", saved[2]))
+        opened = []
+        open_url = e.QDesktopServices.openUrl
+        e.QDesktopServices.openUrl = lambda url: opened.append(url.toString())
+        self.addCleanup(setattr, e.QDesktopServices, "openUrl", open_url)
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6"):
+            self.editor.setHidden(key, True)
+        for widget in (106, 107, 108):
+            self.editor.add(widget)
+        self.editor.save()
+        for item in self.edge._all():
+            if item["template"] == "xeneon-rain":
+                item["settings"]["radar"] = "NL"
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(n).get("available") for n in (106, 107, 108))))
+        self.assertEqual(self.data(106)["items"][0]["title"], "Hello")
+        self.assertEqual(self.data(107)["prices"][0]["name"], "Bitcoin")
+        self.assertEqual(self.data(108)["summary"], "rainFrom")
+        self.assertTrue(wait(lambda: self.data(108)["image"].startswith("radar/")))
+        from quartercore import homelabwidgets as homelab
+        self.assertEqual(homelab.SNAPSHOTS.get(self.data(108)["image"].split("?")[0]), b"PNG")
+        self.edge.openLink("javascript:alert(1)")
+        self.edge.openLink("https://a")
+        self.assertEqual(opened, ["https://a"])
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

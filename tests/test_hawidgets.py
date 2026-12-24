@@ -92,5 +92,41 @@ class PresenceTest(unittest.TestCase):
         self.assertEqual(w.presence_view({}, {}, True, {})["reason"], "noPeople")
 
 
+
+class AppliancesTest(unittest.TestCase):
+    def test_kinds(self):
+        states = {
+            "sensor.washer_left": {"state": "72", "attributes": {"unit_of_measurement": "min",
+                                                                 "friendly_name": "Washer"}},
+            "sensor.dishwasher_end": {"state": "2026-12-24T09:30:00+00:00", "attributes": {"device_class": "timestamp"}},
+            "sensor.dryer": {"state": "finished", "attributes": {}},
+            "sensor.oven": {"state": "Running", "attributes": {}},
+            "sensor.done_end": {"state": "2026-12-24T08:00:00+00:00", "attributes": {}},
+        }
+        view = w.appliances_view({"appliances": ",".join(states) + ", sensor.gone"}, states, True, now=NOW)
+        self.assertEqual([(a["running"], a["done"], a["minutesLeft"]) for a in view["appliances"]],
+                         [(True, False, 72), (True, False, 30), (False, True, None), (True, False, None),
+                          (False, True, 0)])
+        self.assertEqual(view["appliances"][0]["endsAt"], NOW + 72 * 60)
+        self.assertEqual(view["running"], 3)
+        self.assertEqual(w.appliances_view({}, states, True)["reason"], "notSet")
+
+
+class ParcelsTest(unittest.TestCase):
+    def test_parcels(self):
+        states = {
+            "sensor.17track": {"state": "2", "attributes": {"packages": [
+                {"friendly_name": "Shoes", "info_text": "In transit", "tracking_number": "X1"},
+                {"tracking_number": "X2", "status": "Out for delivery"}, "junk"]}},
+            "sensor.postnl_delivery": {"state": "1", "attributes": {"friendly_name": "PostNL"}},
+            "sensor.dhl_none": {"state": "0", "attributes": {}},
+        }
+        view = w.parcels_view({"parcelEntities": " ".join(states)}, states, True)
+        self.assertEqual([(p["name"], p["status"]) for p in view["parcels"]],
+                         [("Shoes", "In transit"), ("X2", "Out for delivery"), ("PostNL", "")])
+        self.assertEqual(view["count"], 3)
+        self.assertEqual(w.parcels_view({"parcelEntities": "sensor.gone"}, states, True)["reason"], "unavailable")
+
+
 if __name__ == "__main__":
     unittest.main()

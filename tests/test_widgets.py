@@ -254,6 +254,35 @@ class HomeAssistantTest(unittest.TestCase):
         self.assertTrue(wait(lambda: ("scene", "turn_on", "scene.movie") in self.state.ha_calls))
         self.assertFalse(any(call[0] == "lock" for call in self.state.ha_calls))
 
+    def test_appliances_and_parcels_104_105(self):
+        from quartercore.backend import Backend
+        from test_edge import FakeMedia, FakeSensors
+        self.state.home_assistant["sensor.washer_left"] = {"entity_id": "sensor.washer_left", "state": "5",
+                                                           "attributes": {"unit_of_measurement": "min",
+                                                                          "friendly_name": "Washer"}}
+        self.state.home_assistant["sensor.parcels"] = {"entity_id": "sensor.parcels", "state": "1", "attributes": {
+            "packages": [{"name": "Book", "status": "In transit"}]}}
+        backend = Backend(self.url)
+        messages = []
+        backend.notify.connect(lambda text, ok: messages.append(text))
+        client = ha.HomeAssistant(FakeSettings(self.url, fake_openlinkhub.HA_TOKEN))
+        edge = e.Edge(backend, sensors=FakeSensors, media=FakeMedia(), home_assistant=client, energy=TEMP_ENERGY())
+        edge.set_items([
+            {"key": "widget:104", "widgetId": 104, "template": "xeneon-appliances",
+             "settings": e.widget_settings(104, {"appliances": "sensor.washer_left"}), "x": 0, "y": 0, "w": 6, "h": 4},
+            {"key": "widget:105", "widgetId": 105, "template": "xeneon-parcels",
+             "settings": e.widget_settings(105, {"parcelEntities": "sensor.parcels"}), "x": 6, "y": 0, "w": 6, "h": 4}])
+        edge._tick()
+        self.assertTrue(wait(lambda: (edge.data.get("widget:104") or {}).get("available")))
+        self.assertTrue(edge.data["widget:104"]["appliances"][0]["running"])
+        self.assertEqual(edge.data["widget:105"]["parcels"][0]["name"], "Book")
+        self.state.home_assistant["sensor.washer_left"]["state"] = "0"
+        client.refresh()
+        self.assertTrue(wait(lambda: client.state("sensor.washer_left")["state"] == "0"))
+        edge._tick()
+        edge._tick()
+        self.assertEqual(messages, ["Washer is done"])                 # once, not every tick
+
     def test_wrong_token_and_test_button(self):
         client = ha.HomeAssistant(FakeSettings(self.url, "wrong"))
         client.refresh()
