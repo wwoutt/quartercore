@@ -3,6 +3,26 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.32.0 (2026-12-24)
+
+Five new kiosk widgets for music and listening:
+
+- **Music spectrum**: bars that move with whatever the computer plays, 20 times a
+  second. It listens to the monitor of the default output with `parec` or
+  `pw-record`; the sound stays on this computer.
+- **Lyrics**: the lyrics of the song that plays now, the current line lit and kept
+  in the middle. They come from [LRCLIB](https://lrclib.net) (free, no account),
+  which gets the artist, title, album and length of the song.
+- **Spotify playlists**: your playlists, albums or artists as buttons
+  (`Name=Spotify link`); a tap plays it in the Spotify app, or opens it when
+  Spotify isn't running.
+- **Internet radio**: favourite stations as buttons (`Name=https://stream link`),
+  played by Quartercore itself, with a volume slider.
+- **Podcasts**: the newest episodes of your podcast feeds (RSS links) with how far
+  you got; a tap plays or pauses and picks up where you left off, with 15 s back
+  and 30 s ahead. The progress is kept in `podcast-progress.json` in the
+  Quartercore settings folder.
+
 ## 0.31.0 (2026-12-24)
 
 Five new kiosk widgets for windows and sound:

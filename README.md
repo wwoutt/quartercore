@@ -149,6 +149,9 @@ not audited by an independent developer.
     an **app launcher** with the apps' own icons.
   - **Windows and sound** (0.31): a **window switcher**, **virtual desktops**,
     **volume per device** and **per program**, and an **audio output** switcher.
+  - **Music and listening** (0.32): a **music spectrum**, **lyrics** of the song
+    now (from LRCLIB), **Spotify playlists** as buttons, **internet radio** and
+    **podcasts** that remember how far you got.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
