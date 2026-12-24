@@ -299,11 +299,21 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"message": "API running."})
         elif method == "GET":
             self.reply(list(s.home_assistant.values()))
+        elif self.path == "/api/template":
+            text = json.dumps([{"name": "Living", "lights": ["light.desk"]}]).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(text)))
+            self.end_headers()
+            self.wfile.write(text)
         else:
             parts = self.path.split("/")              # "", "api", "services", domain, service
             domain, service = (parts + ["", ""])[3:5]
-            entity = s.home_assistant.get(body.get("entity_id"))
-            s.ha_calls.append((domain, service, body.get("entity_id")))
+            target = body.get("entity_id")
+            entity = s.home_assistant.get(target) if isinstance(target, str) else None
+            s.ha_calls.append((domain, service, target if isinstance(target, str) else tuple(target or ())))
+            if domain == "climate" and entity is not None and "temperature" in body:
+                entity["attributes"]["temperature"] = body["temperature"]
             if entity is not None and service == "toggle":
                 entity["state"] = "off" if entity["state"] == "on" else "on"
             self.reply([])
@@ -764,7 +774,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         s = self.state
         body = self.body()
-        if self.path.startswith("/api/services/"):
+        if self.path.startswith("/api/services/") or self.path == "/api/template":
             with s.lock:
                 self.home_assistant("POST", body)
             return

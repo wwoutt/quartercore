@@ -40,6 +40,8 @@
 #   devices, wifi and connection, VPN and Tailscale
 # Modified by wwoutt, 2026-12-24: widgets 94-98 (homelabwidgets.py): external IP, ping monitor, TrueNAS,
 #   cameras, doorbell
+# Modified by wwoutt, 2026-12-24: widgets 99-103 (hawidgets.py): energy, thermostat, lights per room,
+#   scenes, presence
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -75,6 +77,7 @@ from . import desktopwidgets as desktop
 from . import mediawidgets as mediaw
 from . import netwidgets as net
 from . import homelabwidgets as homelab
+from . import hawidgets as haw
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -277,8 +280,21 @@ WIDGET_DEFAULTS = {
          "frigateUrl": "", "cameraEntities": "", "refreshSeconds": 10},
     98: {"name": "Doorbell", "template": "xeneon-doorbell", "headerText": "Doorbell", "dataColor": "#fbbf24",
          "doorbellEntity": "", "cameraEntity": "", "showSeconds": 90, "refreshSeconds": 2},
+    99: {"name": "Energy", "template": "xeneon-ha-energy", "headerText": "Energy", "dataColor": "#facc15",
+         "solarPower": "", "gridPower": "", "invertGrid": False, "batteryPower": "", "homePower": "",
+         "solarToday": "", "importToday": "", "exportToday": "", "refreshSeconds": 5},
+    100: {"name": "Thermostat", "template": "xeneon-thermostat", "headerText": "Thermostat", "dataColor": "#fb923c",
+          "climateEntity": "", "refreshSeconds": 5},
+    101: {"name": "Lights per Room", "template": "xeneon-ha-rooms", "headerText": "Lights", "dataColor": "#fbbf24",
+          "rooms": "", "refreshSeconds": 5},
+    102: {"name": "Scenes", "template": "xeneon-ha-scenes", "headerText": "Scenes", "dataColor": "#a78bfa",
+          "scenes": "", "refreshSeconds": 5},
+    103: {"name": "Who Is Home", "template": "xeneon-presence", "headerText": "Home", "dataColor": "#4ade80",
+          "people": "", "refreshSeconds": 10},
 }
-HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons", "xeneon-doorbell"}
+HA_VIEWS = {"xeneon-ha-energy", "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence"}
+HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons", "xeneon-doorbell", "xeneon-ha-energy",
+                            "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
 DEFAULT_AREAS = {1: 1, 2: 2, 3: 6, 4: 7, 5: 8, 6: 9, 9: 3, 10: 5, 11: 4}
 # Where the upstream page (web/xeneon.html) puts each area, in grid cells:
@@ -1205,7 +1221,7 @@ class Edge(QObject):
                 out[key] = processes_view(raw.get("processes:" + key))
             elif t == "xeneon-system":
                 out[key] = system_view(raw.get("system"))
-            elif t in HOME_ASSISTANT_TEMPLATES:
+            elif t in ("xeneon-homeassistant", "xeneon-ha-buttons"):
                 out[key] = self._home_assistant_view(s)
             elif t in FULL_DEVICE_TEMPLATES and "fullDevices" not in raw:
                 # Not read yet: say nothing while OpenLinkHub may still be connecting
@@ -1329,6 +1345,8 @@ class Edge(QObject):
             elif t == "xeneon-launcher":
                 apps, missing = raw.get(key + ":apps") or ([], [])
                 out[key] = launch.launcher_view(apps, missing)
+            elif t in HA_VIEWS:
+                out[key] = self._ha_widget(t, key, s)
             elif t == "xeneon-external-ip":
                 out[key] = homelab.external_view(raw.get("externalIp"), s)
             elif t == "xeneon-ping-monitor":
@@ -1675,6 +1693,7 @@ class Edge(QObject):
             self._mic.stop()
         self._tick_net(templates)
         self._tick_homelab(items, templates)
+        self._tick_ha(items)
         if "xeneon-lyrics" in templates:
             track = mediaw.track_key(self._raw.get("media"))
             if track and (self._raw.get("lyrics") or (None,))[0] != track and "lyrics" not in self._busy:
@@ -1748,6 +1767,89 @@ class Edge(QObject):
             self._background("connection", self._connection.read)
         if "xeneon-vpn" in templates and (self._ticks % 5 == 0 or "vpn" not in self._raw):
             self._background("vpn", self._vpn.read)
+
+    def _ha_widget(self, t, key, s):
+        ha = self.home_assistant
+        configured = ha is not None and ha.configured
+        state = ha.state if ha is not None else (lambda entity: None)
+        states = ha.states() if ha is not None else {}
+        if t == "xeneon-ha-energy":
+            return haw.energy_view(s, state, configured)
+        if t == "xeneon-thermostat":
+            return haw.thermostat_view(s, state, configured)
+        if t == "xeneon-ha-rooms":
+            return haw.rooms_view(s, self._raw.get(key + ":rooms"), state, configured)
+        if t == "xeneon-ha-scenes":
+            return haw.scenes_view(s, states, configured)
+        return haw.presence_view(s, states, configured, self._raw.get("presencePictures") or {})
+
+    def _tick_ha(self, items):
+        """Widgets 99-103: the rooms every 5 minutes, the pictures of people every 10."""
+        ha = self.home_assistant
+        if ha is None or not ha.configured:
+            return
+        for item in items:
+            key = item["key"]
+            if item["template"] == "xeneon-ha-rooms" and (self._ticks % 300 == 0 or key + ":rooms" not in self._raw) \
+                    and key + ":rooms" not in self._busy:
+                self._busy.add(key + ":rooms")
+
+                def done(text, error, key=key):
+                    self._busy.discard(key + ":rooms")
+                    rooms = haw.parse_rooms(text) if not error else None
+                    self._raw[key + ":rooms"] = rooms if rooms is not None else []
+                    self._rebuild()
+                ha.template(haw.ROOMS_TEMPLATE, done)
+        if any(i["template"] == "xeneon-presence" for i in items) and \
+                (self._ticks % 600 == 0 or "presencePictures" not in self._raw):
+            login = (ha.settings.haUrl.strip().rstrip("/"), ha.settings.haToken.strip())
+            paths = {e: haw.picture_path(s) for e, s in ha.states().items() if e.startswith("person.")}
+
+            def read(login=login, paths=paths):
+                pictures = {}
+                for entity, path in paths.items():
+                    if not path:
+                        continue
+                    try:
+                        data, kind = homelab._get(login[0] + path, {"Authorization": "Bearer " + login[1]})
+                        if kind.startswith("image/"):
+                            homelab.SNAPSHOTS.put("presence/" + entity, data)
+                            pictures[entity] = "presence/" + entity
+                    except Exception:
+                        pass
+                return pictures
+            if paths:
+                self._background("presencePictures", read)
+
+    @Slot(str, float)
+    def haSetTemperature(self, entity, value):
+        found = haw.thermostat_view({"climateEntity": entity}, self.home_assistant.state, True) \
+            if self.home_assistant is not None else {}
+        if found.get("available"):
+            target = haw.clamp_target(value, found["min"], found["max"], found["step"])
+            self.home_assistant.call("climate", "set_temperature", {"entity_id": entity, "temperature": target})
+
+    @Slot(str, str)
+    def haSetMode(self, entity, mode):
+        found = haw.thermostat_view({"climateEntity": entity}, self.home_assistant.state, True) \
+            if self.home_assistant is not None else {}
+        if found.get("available") and mode in found["modes"]:
+            self.home_assistant.call("climate", "set_hvac_mode", {"entity_id": entity, "hvac_mode": mode})
+
+    @Slot(str, int)
+    def haToggleRoom(self, key, index):
+        view = (self._data.get(key) or {})
+        rooms = view.get("rooms") or []
+        if self.home_assistant is None or not 0 <= index < len(rooms):
+            return
+        room = rooms[index]
+        self.home_assistant.call("light", "turn_off" if room["on"] else "turn_on", {"entity_id": room["lights"]})
+
+    @Slot(str)
+    def haRunScene(self, entity):
+        if self.home_assistant is not None and entity.split(".")[0] in ("scene", "script") and \
+                haw.ENTITY.fullmatch(entity):
+            self.home_assistant.call(entity.split(".")[0], "turn_on", {"entity_id": entity})
 
     def _ha_login(self):
         """(address, token, names) of Home Assistant for the camera readers, None when not set."""

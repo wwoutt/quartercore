@@ -152,7 +152,7 @@ class LayoutFileTest(unittest.TestCase):
         self.path.write_text(json.dumps({"items": [
             {"widgetId": 1, "x": 0, "y": 0, "w": 4, "h": 4},
             {"widgetId": 1, "x": 4, "y": 0, "w": 4, "h": 4},        # twice
-            {"widgetId": 99, "x": 0, "y": 0, "w": 4, "h": 4},       # unknown
+            {"widgetId": 9999, "x": 0, "y": 0, "w": 4, "h": 4},     # unknown
             {"widgetId": 2, "x": 22, "y": 0, "w": 4, "h": 4},       # outside the grid
             {"widgetId": 3, "x": 4, "y": 4},                        # incomplete
             {"widgetId": 6, "x": 8, "y": 0, "w": 4, "h": 4, "settings": {"max": 120}}]}))

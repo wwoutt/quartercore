@@ -4,6 +4,7 @@
 # Modified by wwoutt, 2026-11-11: per tile a status entity and own rules (state -> colour and text)
 # Modified by wwoutt, 2026-12-23: to-do lists (todo.get_items, add_item, update_item, remove_item)
 # Modified by wwoutt, 2026-12-23: calendar events (GET /api/calendars/<entity>)
+# Modified by wwoutt, 2026-12-24: any service call and rendering a template (POST /api/template)
 #
 # Uses Home Assistant's REST API (GET /api/states, POST /api/services/<domain>/<service>)
 # with a long-lived access token the user makes in their Home Assistant profile.
@@ -196,6 +197,10 @@ class HomeAssistant(QObject):
     def state(self, entity_id):
         return self._states.get(entity_id)
 
+    def states(self):
+        """All states as {entity_id: state}."""
+        return dict(self._states)
+
     @Slot(str, result=str)
     def name(self, entity_id):
         """The friendly name of an entity, for the layout editor."""
@@ -315,6 +320,38 @@ class HomeAssistant(QObject):
             if done:
                 done()
         reply.finished.connect(lambda: self._finish(reply, finished))
+
+    def call(self, service_domain, service, data, done=None):
+        """Any service with its data (climate.set_temperature, light.turn_off …), then the states again."""
+        if not self.configured:
+            return
+        reply = self.manager.post(self._request("/api/services/%s/%s" % (service_domain, service)),
+                                  json.dumps(data).encode())
+
+        def finished(answer, error):
+            if error:
+                self._set_status(error)
+            if done:
+                done(error)
+            self.refresh()
+        reply.finished.connect(lambda: self._finish(reply, finished))
+
+    def template(self, text, done):
+        """Renders a template (POST /api/template): done(text or None, error)."""
+        if not self.configured:
+            done(None, "noHa")
+            return
+        request = self._request("/api/template")
+        reply = self.manager.post(request, json.dumps({"template": text}).encode())
+
+        def finished():
+            error = ""
+            if reply.error() != QNetworkReply.NetworkError.NoError:
+                error = reply.errorString()
+            data = bytes(reply.readAll()).decode(errors="replace")
+            reply.deleteLater()
+            done(None if error else data, error)
+        reply.finished.connect(finished)
 
     @Slot(result="QVariantList")
     def entities(self):

@@ -208,6 +208,52 @@ class HomeAssistantTest(unittest.TestCase):
         self.assertEqual(len(self.state.ha_calls), 1)                   # nothing sent for a lock or a sensor
         self.assertEqual(client.entities()[0], {"value": "light.desk", "name": "Desk lamp (light.desk)"})
 
+    def test_ha_widgets_99_to_103(self):
+        # The fake Home Assistant: rooms from /api/template, a thermostat, a person; nothing real is switched
+        from quartercore.backend import Backend
+        from test_edge import FakeMedia, FakeSensors
+        self.state.home_assistant["climate.living"] = {"entity_id": "climate.living", "state": "heat", "attributes": {
+            "friendly_name": "Living", "current_temperature": 19.5, "temperature": 21, "hvac_modes": ["off", "heat"],
+            "min_temp": 7, "max_temp": 30}}
+        self.state.home_assistant["person.sam"] = {"entity_id": "person.sam", "state": "home", "attributes": {
+            "friendly_name": "Sam"}}
+        self.state.home_assistant["binary_sensor.bell"] = {"entity_id": "binary_sensor.bell", "state": "off",
+                                                           "last_changed": "t0", "attributes": {}}
+        backend = Backend(self.url)
+        client = ha.HomeAssistant(FakeSettings(self.url, fake_openlinkhub.HA_TOKEN))
+        edge = e.Edge(backend, sensors=FakeSensors, media=FakeMedia(), home_assistant=client, energy=TEMP_ENERGY())
+        items = []
+        for n, extra in ((100, {"climateEntity": "climate.living"}), (101, {}), (102, {}), (103, {}),
+                         (98, {"doorbellEntity": "binary_sensor.bell", "cameraEntity": "camera.door"})):
+            items.append({"key": "widget:%d" % n, "widgetId": n, "template": e.WIDGET_DEFAULTS[n]["template"],
+                          "settings": e.widget_settings(n, extra), "x": 0, "y": 0, "w": 6, "h": 4})
+        edge.set_items(items)
+        edge._tick()
+        self.assertTrue(wait(lambda: all((edge.data.get("widget:%d" % n) or {}).get("available")
+                                         for n in (98, 100, 101, 102, 103))))
+        self.assertFalse(edge.data["widget:98"]["ringing"])
+        edge._tick()                                    # the kiosk has seen the bell "off" once
+        messages = []
+        backend.notify.connect(lambda text, ok: messages.append(text))
+        self.state.home_assistant["binary_sensor.bell"].update(state="on", last_changed="t1")
+        client.refresh()
+        self.assertTrue(wait(lambda: client.state("binary_sensor.bell")["state"] == "on"))
+        edge._tick()
+        self.assertTrue(edge.data["widget:98"]["ringing"])
+        self.assertEqual(messages, ["Someone is at the door"])
+        self.assertEqual(edge.data["widget:101"]["rooms"][0]["name"], "Living")
+        self.assertEqual(edge.data["widget:102"]["scenes"][0]["name"], "Movie")
+        self.assertEqual(edge.data["widget:103"]["people"][0]["name"], "Sam")
+        edge.haSetTemperature("climate.living", 22.26)
+        self.assertTrue(wait(lambda: ("climate", "set_temperature", "climate.living") in self.state.ha_calls))
+        self.assertTrue(wait(lambda: client.state("climate.living")["attributes"]["temperature"] == 22.5))
+        edge.haToggleRoom("widget:101", 0)
+        self.assertTrue(wait(lambda: ("light", "turn_off", ("light.desk",)) in self.state.ha_calls))
+        edge.haRunScene("scene.movie")
+        edge.haRunScene("lock.front_door")                       # not a scene: nothing is sent
+        self.assertTrue(wait(lambda: ("scene", "turn_on", "scene.movie") in self.state.ha_calls))
+        self.assertFalse(any(call[0] == "lock" for call in self.state.ha_calls))
+
     def test_wrong_token_and_test_button(self):
         client = ha.HomeAssistant(FakeSettings(self.url, "wrong"))
         client.refresh()

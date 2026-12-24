@@ -21,6 +21,7 @@
 // Modified by wwoutt, 2026-12-24: widgets 84-88
 // Modified by wwoutt, 2026-12-24: widgets 89-93
 // Modified by wwoutt, 2026-12-24: widgets 94-98
+// Modified by wwoutt, 2026-12-24: widgets 99-103
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -125,6 +126,11 @@ Loader {
     Component { id: truenas; TrueNasWidget { widget: loader.widget; info: loader.info } }
     Component { id: cameras; CamerasWidget { widget: loader.widget; info: loader.info } }
     Component { id: doorbell; DoorbellWidget { widget: loader.widget; info: loader.info } }
+    Component { id: haEnergy; HaEnergyWidget { widget: loader.widget; info: loader.info } }
+    Component { id: thermostat; ThermostatWidget { widget: loader.widget; info: loader.info } }
+    Component { id: haRooms; HaRoomsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: haScenes; HaScenesWidget { widget: loader.widget; info: loader.info } }
+    Component { id: presence; PresenceWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -164,6 +170,8 @@ Loader {
         "xeneon-podcasts": podcasts, "xeneon-mic-level": micLevel, "xeneon-speedtest": speedTest,
         "xeneon-network-devices": networkDevices, "xeneon-connection": connection, "xeneon-vpn": vpn,
         "xeneon-external-ip": externalIp, "xeneon-ping-monitor": pingMonitor, "xeneon-truenas": truenas,
-        "xeneon-cameras": cameras, "xeneon-doorbell": doorbell
+        "xeneon-cameras": cameras, "xeneon-doorbell": doorbell, "xeneon-ha-energy": haEnergy,
+        "xeneon-thermostat": thermostat, "xeneon-ha-rooms": haRooms, "xeneon-ha-scenes": haScenes,
+        "xeneon-presence": presence
     })[widget.template] || null
 }

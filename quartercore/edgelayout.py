@@ -20,6 +20,7 @@
 # Modified by wwoutt, 2026-12-24: settings of widgets 84-88
 # Modified by wwoutt, 2026-12-24: settings of widgets 89-93
 # Modified by wwoutt, 2026-12-24: settings of widgets 94-98
+# Modified by wwoutt, 2026-12-24: settings of widgets 99-103
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -429,6 +430,41 @@ FIELDS = {
          "optional": True},
         {"name": "onlineOnly", "label": N_("Only devices that are online"), "kind": "bool"}],
     "xeneon-connection": [DATA_COLOR, HEADER],
+    "xeneon-ha-energy": [
+        DATA_COLOR, HEADER,
+        {"name": "solarPower", "label": N_("Solar power now (sensor in W or kW)"), "kind": "text", "max": 255,
+         "optional": True},
+        {"name": "gridPower", "label": N_("Grid power now (+ from the grid, - to the grid)"), "kind": "text",
+         "max": 255, "optional": True},
+        {"name": "invertGrid", "label": N_("The grid sensor counts the other way round"), "kind": "bool"},
+        {"name": "batteryPower", "label": N_("Battery power (+ out of the battery)"), "kind": "text", "max": 255,
+         "optional": True},
+        {"name": "homePower", "label": N_("Home use now (when left empty: solar + grid + battery)"), "kind": "text",
+         "max": 255, "optional": True},
+        {"name": "solarToday", "label": N_("Solar energy today (kWh)"), "kind": "text", "max": 255, "optional": True},
+        {"name": "importToday", "label": N_("From the grid today (kWh)"), "kind": "text", "max": 255,
+         "optional": True},
+        {"name": "exportToday", "label": N_("To the grid today (kWh)"), "kind": "text", "max": 255, "optional": True},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 2, "max": 300}],
+    "xeneon-thermostat": [
+        DATA_COLOR, HEADER,
+        {"name": "climateEntity", "label": N_("Thermostat (climate.…)"), "kind": "text", "max": 255, "optional": True},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 2, "max": 300}],
+    "xeneon-ha-rooms": [
+        DATA_COLOR, HEADER,
+        {"name": "rooms", "label": N_("Rooms (Home Assistant areas, separated by commas; empty: all)"),
+         "kind": "text", "max": 1000, "optional": True},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 2, "max": 300}],
+    "xeneon-ha-scenes": [
+        DATA_COLOR, HEADER,
+        {"name": "scenes", "label": N_("Scenes or scripts (scene.…, script.…; empty: all scenes)"), "kind": "text",
+         "max": 2000, "optional": True},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 2, "max": 300}],
+    "xeneon-presence": [
+        DATA_COLOR, HEADER,
+        {"name": "people", "label": N_("People (person.…; empty: everyone)"), "kind": "text", "max": 1000,
+         "optional": True},
+        {"name": "refreshSeconds", "label": N_("Refresh every (seconds)"), "kind": "int", "min": 2, "max": 300}],
     "xeneon-external-ip": [
         DATA_COLOR, HEADER, {"name": "hideIp", "label": N_("Hide the address until tapped"), "kind": "bool"}],
     "xeneon-ping-monitor": [
