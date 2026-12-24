@@ -155,6 +155,10 @@ not audited by an independent developer.
   - **Microphone and network** (0.33): a live **microphone level**, a **speed
     test** on a tap, the **devices in your network**, your **wifi or wired
     connection** and your **VPN / Tailscale** state.
+  - **Internet and home lab** (0.34): your **external IP** and provider, a **ping
+    monitor** for your own addresses, **TrueNAS** pools and alerts, **camera
+    images** from Frigate or Home Assistant and a **doorbell** that shows the camera
+    when it rings.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

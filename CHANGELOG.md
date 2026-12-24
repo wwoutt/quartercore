@@ -3,6 +3,29 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.34.0 (2026-12-24)
+
+Five new kiosk widgets for the internet and the home lab:
+
+- **External IP**: the address the internet sees, your provider and place, from
+  ipinfo.io (free, no account), with the time it last changed. It can stay hidden
+  until you tap it, handy when you stream.
+- **Ping monitor**: your own list of addresses (`NAS=192.168.1.10 | Site=example.org:443`)
+  with their latency, the last 30 results and the uptime; ICMP through `ping`, or TCP
+  when you give a port.
+- **TrueNAS**: every pool with its health and how full it is, and the open alerts.
+  It uses the JSON-RPC API of TrueNAS 25.04 and later over `wss://` with an API key
+  (best of a user with read-only rights). Plain http is refused, because TrueNAS
+  revokes a key that is sent without it. A self-signed certificate is accepted only
+  when you turn that on.
+- **Cameras**: the latest image of every Frigate camera (its address, like
+  `http://nas:5000`) or of Home Assistant cameras, refreshed every few seconds; a
+  tap shows one big. The images go through Quartercore, so the Home Assistant token
+  never leaves it.
+- **Doorbell**: when your Home Assistant doorbell (a `binary_sensor` or an `event`)
+  rings, the camera fills the widget for a while and a notification pops up;
+  otherwise it shows the last ring.
+
 ## 0.33.0 (2026-12-24)
 
 Five new kiosk widgets for the microphone and the network:
