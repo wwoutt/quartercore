@@ -23,6 +23,7 @@
 # Modified by wwoutt, 2026-12-24: settings of widgets 99-103
 # Modified by wwoutt, 2026-12-24: settings of widgets 104-108
 # Modified by wwoutt, 2026-12-24: settings of widgets 109-113
+# Modified by wwoutt, 2026-12-24: settings of widgets 114-115
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -532,6 +533,21 @@ FIELDS = {
         {"name": "seconds", "label": N_("Next photo after (seconds)"), "kind": "int", "min": 3, "max": 3600},
         {"name": "shuffle", "label": N_("Random order"), "kind": "bool"},
         {"name": "showName", "label": N_("Show the file name"), "kind": "bool"}],
+    "xeneon-daily": [
+        DATA_COLOR, HEADER,
+        {"name": "kind", "label": N_("Show"), "kind": "choice",
+         "choices": [{"value": "both", "name": N_("A quote and a word, by turns")},
+                     {"value": "quote", "name": N_("A quote")}, {"value": "word", "name": N_("A word")}]},
+        {"name": "ownFile", "label": N_("Own file instead (one per line: text — author, or word: meaning)"),
+         "kind": "text", "max": 1000, "optional": True}],
+    "xeneon-web-page": [
+        DATA_COLOR, dict(HEADER, optional=True),
+        {"name": "url", "label": N_("Address of the page (http or https)"), "kind": "text", "max": 2000,
+         "optional": True},
+        {"name": "zoom", "label": N_("Zoom (%)"), "kind": "int", "min": 25, "max": 300},
+        {"name": "reloadMinutes", "label": N_("Reload every (minutes; 0: never)"), "kind": "int", "min": 0, "max": 1440},
+        {"name": "stayOnSite", "label": N_("Stay on this site (links to other sites are blocked)"), "kind": "bool"},
+        {"name": "touch", "label": N_("Allow touching the page"), "kind": "bool"}],
     "xeneon-external-ip": [
         DATA_COLOR, HEADER, {"name": "hideIp", "label": N_("Hide the address until tapped"), "kind": "bool"}],
     "xeneon-ping-monitor": [

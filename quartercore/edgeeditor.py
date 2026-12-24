@@ -60,7 +60,7 @@ WIDGET_NAMES = {1: N_("Date / Time"), 2: N_("Weather"), 3: N_("Media Player"), 4
                 100: N_("Thermostat"), 101: N_("Lights per Room"), 102: N_("Scenes"), 103: N_("Who Is Home"),
                 104: N_("Appliances"), 105: N_("Parcels"), 106: N_("News"), 107: N_("Prices"), 108: N_("Rain"),
                 109: N_("Air and Pollen"), 110: N_("Sun and Moon"), 111: N_("Travel Time"), 112: N_("Departures"),
-                113: N_("Photos")}
+                113: N_("Photos"), 114: N_("Quote of the Day"), 115: N_("Web Page")}
 WATCH_INTERVAL_MS = 3000
 
 

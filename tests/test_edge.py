@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-113, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 114)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 113)
+        # The 16 of OpenLinkHub and Quartercore's own 17-115, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 116)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 115)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -964,6 +964,22 @@ class EdgeTest(unittest.TestCase):
         self.assertEqual(self.data(111)["routes"][0]["minutes"], 42)
         self.assertEqual(self.data(112)["stop"], "Gent-Sint-Pieters")
         self.assertTrue(self.data(113)["photo"].endswith("one.jpg"))
+
+    def test_daily_and_web_page_114_115(self):
+        self.start(1)
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8"):
+            self.editor.setHidden(key, True)
+        for widget in (114, 115):
+            self.editor.add(widget)
+        self.editor.save()
+        for item in self.edge._all():
+            if item["template"] == "xeneon-web-page":
+                item["settings"]["url"] = "127.0.0.1:1/dashboard"          # never opened: no window here
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: self.data(114).get("available") and self.data(115).get("available")))
+        self.assertIn(self.data(114)["kind"], ("quote", "word"))
+        self.assertEqual(self.data(115)["url"], "http://127.0.0.1:1/dashboard")
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

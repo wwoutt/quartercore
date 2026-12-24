@@ -46,6 +46,7 @@
 #   news, prices, rain
 # Modified by wwoutt, 2026-12-24: widgets 109-113 (aroundwidgets.py): air and pollen, sun and moon, travel
 #   time, departures, photos
+# Modified by wwoutt, 2026-12-24: widgets 114-115 (dailywidgets.py): quote or word of the day, web page
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -62,7 +63,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from PySide6.QtCore import Property, QLocale, QObject, QTimer, QUrl, QUrlQuery, Signal, Slot
+from PySide6.QtCore import Property, QLocale, QObject, QSettings, QTimer, QUrl, QUrlQuery, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtNetwork import QNetworkRequest
 
@@ -84,6 +85,8 @@ from . import homelabwidgets as homelab
 from . import hawidgets as haw
 from . import infowidgets as info
 from . import aroundwidgets as around
+from . import dailywidgets as daily
+from . import i18n
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -317,6 +320,10 @@ WIDGET_DEFAULTS = {
           "stop": "", "only": "all", "count": 6},
     113: {"name": "Photos", "template": "xeneon-photos", "headerText": "", "dataColor": "#a78bfa",
           "folder": "", "seconds": 15, "shuffle": True, "showName": False},
+    114: {"name": "Quote of the Day", "template": "xeneon-daily", "headerText": "Of the day", "dataColor": "#a78bfa",
+          "kind": "both", "ownFile": ""},
+    115: {"name": "Web Page", "template": "xeneon-web-page", "headerText": "", "dataColor": "#38bdf8",
+          "url": "", "zoom": 100, "reloadMinutes": 0, "stayOnSite": True, "touch": True},
 }
 HA_VIEWS = {"xeneon-ha-energy", "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence",
             "xeneon-appliances", "xeneon-parcels"}
@@ -324,7 +331,7 @@ HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons", "xeneon
                             "xeneon-thermostat", "xeneon-ha-rooms", "xeneon-ha-scenes", "xeneon-presence",
                             "xeneon-appliances", "xeneon-parcels"}
 INFO_TEMPLATES = {"xeneon-news", "xeneon-prices", "xeneon-rain", "xeneon-air", "xeneon-travel", "xeneon-departures",
-                  "xeneon-photos"}
+                  "xeneon-photos", "xeneon-daily"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
 DEFAULT_AREAS = {1: 1, 2: 2, 3: 6, 4: 7, 5: 8, 6: 9, 9: 3, 10: 5, 11: 4}
 # Where the upstream page (web/xeneon.html) puts each area, in grid cells:
@@ -1397,6 +1404,11 @@ class Edge(QObject):
                 out[key] = around.travel_view(s, raw.get(key + ":travel"), [(e, st) for e, st in states if st])
             elif t == "xeneon-departures":
                 out[key] = around.departures_view(s, raw.get(key + ":departures"))
+            elif t == "xeneon-daily":
+                language = i18n.resolve(str(QSettings("Quartercore", "Quartercore").value("language", "system")))
+                out[key] = daily.daily_view(s, language, own=raw.get(key + ":own"))
+            elif t == "xeneon-web-page":
+                out[key] = daily.page_view(s, True)
             elif t == "xeneon-photos":
                 out[key] = around.photos_view(s, raw.get(key + ":photos"), self._photo_index.get(key, 0))
             elif t == "xeneon-rain":
@@ -2018,6 +2030,9 @@ class Edge(QObject):
                         except Exception:
                             return dict(before, error=True)
                     self._background(key + ":departures", read)
+            elif t == "xeneon-daily" and (s.get("ownFile") or "").strip():
+                if self._ticks % 600 == 0 or key + ":own" not in self._raw:
+                    self._background(key + ":own", lambda path=s["ownFile"]: daily.own_lines(path))
             elif t == "xeneon-photos":
                 if self._ticks % 600 == 0 or key + ":photos" not in self._raw:
                     self._background(key + ":photos", lambda folder=around.photo_folder(s.get("folder")):

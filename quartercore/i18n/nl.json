@@ -1111,5 +1111,20 @@
   "track %1": "spoor %1",
   "cancelled": "geschrapt",
   "No photos in %1": "Geen foto's in %1",
-  "The folder %1 doesn't exist; choose one in the settings": "De map %1 bestaat niet; kies er een in de instellingen"
+  "The folder %1 doesn't exist; choose one in the settings": "De map %1 bestaat niet; kies er een in de instellingen",
+  "Quote of the Day": "Citaat van de dag",
+  "Web Page": "Webpagina",
+  "A quote and a word, by turns": "Om beurten een citaat en een woord",
+  "A quote": "Een citaat",
+  "A word": "Een woord",
+  "Own file instead (one per line: text — author, or word: meaning)": "In plaats daarvan een eigen bestand (één per regel: tekst — auteur, of woord: betekenis)",
+  "Address of the page (http or https)": "Adres van de pagina (http of https)",
+  "Zoom (%)": "Zoom (%)",
+  "Reload every (minutes; 0: never)": "Herladen elke (minuten; 0: nooit)",
+  "Stay on this site (links to other sites are blocked)": "Blijf op deze site (links naar andere sites worden geblokkeerd)",
+  "Allow touching the page": "Aanraken van de pagina toestaan",
+  "%1 has no lines": "%1 heeft geen regels",
+  "%1 can't be read": "%1 kan niet gelezen worden",
+  "The web page widget needs QtWebEngine": "De webpagina-widget heeft QtWebEngine nodig",
+  "Fill in the address of a page (http or https) in the settings of the widget": "Vul het adres van een pagina (http of https) in bij de instellingen van de widget"
 }
