@@ -856,5 +856,20 @@
   "needs ydotoold": "ydotoold nodig",
   "Not found: %1": "Niet gevonden: %1",
   "Put apps in the widget's settings, e.g. org.kde.konsole, firefox": "Zet programma's in de instellingen van de widget, bijv. org.kde.konsole, firefox",
-  "Buttons: Name=keys:ctrl+c | Name=kde:kwin/Overview | Name=run:konsole": "Knoppen: Naam=keys:ctrl+c | Naam=kde:kwin/Overview | Naam=run:konsole"
+  "Buttons: Name=keys:ctrl+c | Name=kde:kwin/Overview | Name=run:konsole": "Knoppen: Naam=keys:ctrl+c | Naam=kde:kwin/Overview | Naam=run:konsole",
+  "Windows": "Vensters",
+  "Microphones too": "Ook microfoons",
+  "Window Switcher": "Vensterwisselaar",
+  "Virtual Desktops": "Virtuele bureaubladen",
+  "Device Volume": "Volume per apparaat",
+  "Program Volume": "Volume per programma",
+  "Audio Output": "Audio-uitgang",
+  "Windows can be listed on KDE Plasma, or with wmctrl on X11": "Vensters zijn te tonen op KDE Plasma, of met wmctrl op X11",
+  "No open windows": "Geen open vensters",
+  "Virtual desktops can be switched on KDE Plasma, or with wmctrl on X11": "Virtuele bureaubladen zijn te wisselen op KDE Plasma, of met wmctrl op X11",
+  "Volume needs pactl (PipeWire or PulseAudio)": "Volume heeft pactl nodig (PipeWire of PulseAudio)",
+  "default": "standaard",
+  "muted": "gedempt",
+  "No program plays sound": "Geen programma speelt geluid af",
+  "Switching the output needs pactl (PipeWire or PulseAudio)": "Uitgang wisselen heeft pactl nodig (PipeWire of PulseAudio)"
 }

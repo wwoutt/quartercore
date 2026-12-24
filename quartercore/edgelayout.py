@@ -16,6 +16,7 @@
 # Modified by wwoutt, 2026-12-23: settings of widgets 64-68
 # Modified by wwoutt, 2026-12-23: settings of widgets 69-73
 # Modified by wwoutt, 2026-12-23: settings of widgets 74-78
+# Modified by wwoutt, 2026-12-24: settings of widgets 79-83
 # Modified by wwoutt, 2026-11-11: settings of the own widgets 17-23
 # Modified by wwoutt, 2026-11-11: own HTML widgets ("custom": <id>, see customwidgets/)
 # Modified by wwoutt, 2026-11-11: room for the tiles of the Home Assistant widgets (JSON)
@@ -412,6 +413,13 @@ FIELDS = {
         DATA_COLOR, HEADER,
         {"name": "apps", "label": N_("Apps (ids like org.kde.konsole or firefox, separated by commas)"),
          "kind": "text", "max": 1000}],
+    "xeneon-windows": [
+        DATA_COLOR, HEADER, {"name": "count", "label": N_("Windows"), "kind": "int", "min": 2, "max": 20}],
+    "xeneon-desktops": [DATA_COLOR, HEADER],
+    "xeneon-volumes": [
+        DATA_COLOR, HEADER, {"name": "showInputs", "label": N_("Microphones too"), "kind": "bool"}],
+    "xeneon-app-volumes": [DATA_COLOR, HEADER],
+    "xeneon-audio-output": [DATA_COLOR, HEADER],
     "xeneon-recorder": [
         DATA_COLOR, HEADER,
         {"name": "obsUrl", "label": N_("OBS WebSocket address"), "kind": "text", "max": 200},

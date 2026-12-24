@@ -17,6 +17,7 @@
 // Modified by wwoutt, 2026-12-23: widgets 64-68
 // Modified by wwoutt, 2026-12-23: widgets 69-73
 // Modified by wwoutt, 2026-12-23: widgets 74-78
+// Modified by wwoutt, 2026-12-24: widgets 79-83
 //
 // Components instead of file URLs: loading a file of this folder by URL from
 // here can deadlock Qt's type loader.
@@ -101,6 +102,11 @@ Loader {
     Component { id: timeline; TimelineWidget { widget: loader.widget; info: loader.info } }
     Component { id: shortcuts; ShortcutsWidget { widget: loader.widget; info: loader.info } }
     Component { id: launcher; LauncherWidget { widget: loader.widget; info: loader.info } }
+    Component { id: windows; WindowsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: desktops; DesktopsWidget { widget: loader.widget; info: loader.info } }
+    Component { id: volumes; VolumesWidget { widget: loader.widget; info: loader.info } }
+    Component { id: appVolumes; AppVolumesWidget { widget: loader.widget; info: loader.info } }
+    Component { id: audioOutput; AudioOutputWidget { widget: loader.widget; info: loader.info } }
 
     sourceComponent: ({
         "xeneon-clock": clock, "xeneon-weather": weather, "xeneon-media-player": mediaPlayer,
@@ -133,6 +139,8 @@ Loader {
         "xeneon-notes": notes, "xeneon-clipboard": clipboard, "xeneon-appointment": appointment,
         "xeneon-mail": mail, "xeneon-world-clocks": worldClocks,
         "xeneon-date-week": dateWeek, "xeneon-countdown": countdown, "xeneon-timeline": timeline,
-        "xeneon-shortcuts": shortcuts, "xeneon-launcher": launcher
+        "xeneon-shortcuts": shortcuts, "xeneon-launcher": launcher,
+        "xeneon-windows": windows, "xeneon-desktops": desktops, "xeneon-volumes": volumes,
+        "xeneon-app-volumes": appVolumes, "xeneon-audio-output": audioOutput
     })[widget.template] || null
 }

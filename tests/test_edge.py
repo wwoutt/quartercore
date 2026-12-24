@@ -36,9 +36,9 @@ def TEMP_ENERGY():
 
 class LayoutTest(unittest.TestCase):
     def test_all_widgets_have_defaults(self):
-        # The 16 of OpenLinkHub and Quartercore's own 17-78, each with its own template
-        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 79)))
-        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 78)
+        # The 16 of OpenLinkHub and Quartercore's own 17-83, each with its own template
+        self.assertEqual(sorted(e.WIDGET_DEFAULTS), list(range(1, 84)))
+        self.assertEqual(len({w["template"] for w in e.WIDGET_DEFAULTS.values()}), 83)
         from quartercore.edgeeditor import WIDGET_NAMES
         self.assertEqual(sorted(WIDGET_NAMES), sorted(e.WIDGET_DEFAULTS))
 
@@ -646,6 +646,64 @@ class EdgeTest(unittest.TestCase):
         self.assertEqual(started, [["dolphin", "--new-window"]])
         self.edge.pressShortcut(item["key"], 9)           # no such button: nothing happens
         self.assertEqual(len(started), 1)
+
+    def test_desktop_widgets_79_to_83(self):
+        # Fakes for the window list, the desktops and pactl: the test changes nothing on this computer
+        from quartercore import desktopwidgets as desktop
+        calls = []
+
+        class Audio:
+            def read(self, inputs=False, streams=False):
+                return {"outputs": [{"name": "speakers", "description": "Speakers", "volume": 40, "mute": False,
+                                     "default": True, "icon": "", "bus": "pci", "headset": False}],
+                        "streams": [{"name": "12", "app": "Firefox", "title": "", "icon": "firefox", "volume": 80,
+                                     "mute": False, "corked": False, "sink": 1}] if streams else []}
+
+            def set_volume(self, kind, name, percent):
+                calls.append(("volume", kind, name, percent))
+
+            def toggle_mute(self, kind, name):
+                calls.append(("mute", kind, name))
+
+            def set_default(self, name):
+                calls.append(("default", name))
+
+        class Desktops:
+            def read(self):
+                return {"kind": "kwin", "desktops": [{"id": "a", "name": "One", "current": True},
+                                                     {"id": "b", "name": "Two", "current": False}]}
+
+            def switch(self, desktop_id):
+                calls.append(("desktop", desktop_id))
+
+        windows = desktop.Windows(connect=False)
+        windows.kind, windows.windows = "kwin", [{"id": "{1}", "title": "Editor", "app": "kate", "icon": "kate",
+                                                   "minimized": False, "active": True}]
+        windows.refresh = lambda: None
+        windows.activate = lambda window_id, toggle=True: calls.append(("window", window_id))
+        self.start(1)
+        self.edge._audio, self.edge._desktops, self.edge._windows = Audio(), Desktops(), windows
+        self.assertTrue(wait(lambda: len(self.edge.items) == 11))
+        for key in ("widget:9", "widget:8", "widget:7", "widget:6", "widget:3", "widget:4"):
+            self.editor.setHidden(key, True)
+        for widget in (79, 80, 81, 82, 83):
+            self.editor.add(widget)
+        self.editor.save()
+        self.edge.setActive(True)
+        self.assertTrue(wait(lambda: all(self.data(n).get("available") for n in (79, 80, 81, 82, 83))))
+        self.assertEqual(self.data(79)["windows"][0]["title"], "Editor")
+        self.assertEqual([d["name"] for d in self.data(80)["desktops"]], ["One", "Two"])
+        self.assertEqual(self.data(81)["devices"][0]["kind"], "output")
+        self.assertEqual(self.data(82)["streams"][0]["app"], "Firefox")
+        self.assertTrue(self.data(83)["outputs"][0]["default"])
+        self.edge.activateWindow("{1}")
+        self.edge.switchDesktop("b")
+        self.edge.setVolume("stream", "12", 55)
+        self.edge.toggleMute("output", "speakers")
+        self.edge.setDefaultOutput("speakers")
+        self.assertTrue(wait(lambda: len(calls) == 5))
+        self.assertEqual(sorted(calls), sorted([("window", "{1}"), ("desktop", "b"), ("volume", "stream", "12", 55),
+                                                ("mute", "output", "speakers"), ("default", "speakers")]))
 
     def test_game_mode(self):
         # Fakes for Do Not Disturb and the power profiles: the test changes nothing on this computer

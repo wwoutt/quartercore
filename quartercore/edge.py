@@ -32,6 +32,8 @@
 #   unread e-mail, world clocks
 # Modified by wwoutt, 2026-12-23: widgets 74-78 (launchwidgets.py): date and week, countdown, today's timeline,
 #   shortcut buttons, app launcher
+# Modified by wwoutt, 2026-12-24: widgets 79-83 (desktopwidgets.py): window switcher, virtual desktops,
+#   volume per device, volume per program, audio output
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
 # static/js/xeneon.js by Nikola Jurkovic) with the free layout of the fork
@@ -63,6 +65,7 @@ from . import onlinewidgets as online
 from . import deskwidgets as desk
 from . import notewidgets as notes
 from . import launchwidgets as launch
+from . import desktopwidgets as desktop
 
 COLUMNS, ROWS = 24, 12
 EDGE_WIDTH, EDGE_HEIGHT = 2560, 720
@@ -228,6 +231,15 @@ WIDGET_DEFAULTS = {
                                             " | Overview=kde:kwin/Overview | Files=run:dolphin"},
     78: {"name": "App Launcher", "template": "xeneon-launcher", "headerText": "Apps", "dataColor": "#38bdf8",
          "apps": "org.kde.konsole, org.kde.dolphin, firefox, steam"},
+    79: {"name": "Window Switcher", "template": "xeneon-windows", "headerText": "Windows", "dataColor": "#38bdf8",
+         "count": 8},
+    80: {"name": "Virtual Desktops", "template": "xeneon-desktops", "headerText": "Desktops",
+         "dataColor": "#a78bfa"},
+    81: {"name": "Device Volume", "template": "xeneon-volumes", "headerText": "Volume", "dataColor": "#4ade80",
+         "showInputs": False},
+    82: {"name": "Program Volume", "template": "xeneon-app-volumes", "headerText": "Programs",
+         "dataColor": "#fbbf24"},
+    83: {"name": "Audio Output", "template": "xeneon-audio-output", "headerText": "Output", "dataColor": "#f472b6"},
 }
 HOME_ASSISTANT_TEMPLATES = {"xeneon-homeassistant", "xeneon-ha-buttons"}
 # Upstream default widget areas (xeneonedge.go, first save): area -> widget id
@@ -925,6 +937,9 @@ class Edge(QObject):
         self._ics = notes.IcsCalendar()
         self._mailbox = notes.Mailbox()
         self._key_tool = launch.key_tool()
+        self._windows = None
+        self._desktops = desktop.Desktops()
+        self._audio = desktop.Audio()
         self._local_tasks = desk.LocalTasks()
         self._pomodoro = desk.Pomodoro()
         self._clocks = desk.Clocks()
@@ -1263,6 +1278,17 @@ class Edge(QObject):
             elif t == "xeneon-launcher":
                 apps, missing = raw.get(key + ":apps") or ([], [])
                 out[key] = launch.launcher_view(apps, missing)
+            elif t == "xeneon-windows":
+                windows = self._windows_source()
+                out[key] = desktop.windows_view(windows.windows, windows.kind, int(s.get("count") or 8))
+            elif t == "xeneon-desktops":
+                out[key] = desktop.desktops_view(raw.get(t))
+            elif t == "xeneon-volumes":
+                out[key] = desktop.devices_view(raw.get("audio"), bool(s.get("showInputs")))
+            elif t == "xeneon-app-volumes":
+                out[key] = desktop.streams_view(raw.get("audio"))
+            elif t == "xeneon-audio-output":
+                out[key] = desktop.outputs_view(raw.get("audio"))
             elif t == "xeneon-board-temps":
                 out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
             elif t == "xeneon-voltages":
@@ -1382,6 +1408,7 @@ class Edge(QObject):
         self._tick_online(items, templates)
         self._tick_desk(items, templates)
         self._tick_notes(items)
+        self._tick_desktop(items, templates)
         if "xeneon-logins" in templates and (self._ticks % 60 == 0 or "xeneon-logins" not in self._raw):
             hours = max(1, min(168, int(next(i["settings"] for i in items
                                              if i["template"] == "xeneon-logins").get("hours") or 24)))
@@ -1498,6 +1525,66 @@ class Edge(QObject):
                            (s.get("imapUser") or "").strip(), s.get("imapPassword") or "",
                            (s.get("folder") or "INBOX").strip())
                 self._background(key + ":mail", lambda a=account: self._mailbox.read(*a))
+
+    AUDIO_TEMPLATES = {"xeneon-volumes", "xeneon-app-volumes", "xeneon-audio-output"}
+
+    def _tick_desktop(self, items, templates):
+        """Widgets 79-83: windows every 3 seconds, desktops and audio every 2."""
+        if "xeneon-windows" in templates and (self._ticks % 3 == 0 or self._windows is None):
+            self._windows_source().refresh()
+        elif "xeneon-windows" not in templates and self._windows is not None and self._ticks % 60 == 0:
+            self._windows.close()
+        if "xeneon-desktops" in templates and (self._ticks % 2 == 0 or "xeneon-desktops" not in self._raw):
+            self._background("xeneon-desktops", self._desktops.read)
+        if templates & self.AUDIO_TEMPLATES and (self._ticks % 2 == 0 or "audio" not in self._raw):
+            self._read_audio(items, templates)
+
+    def _read_audio(self, items=None, templates=None):
+        items = items if items is not None else self._all()
+        templates = templates if templates is not None else {i["template"] for i in items}
+        inputs = any(i["template"] == "xeneon-volumes" and i["settings"].get("showInputs") for i in items)
+        streams = "xeneon-app-volumes" in templates
+        self._background("audio", lambda: self._audio.read(inputs, streams))
+
+    def _windows_source(self):
+        if self._windows is None:
+            self._windows = desktop.Windows(parent=self)
+            self._windows.changed.connect(self._rebuild)
+        return self._windows
+
+    @Slot(str)
+    def activateWindow(self, window_id):
+        self._windows_source().activate(window_id)
+
+    @Slot(str)
+    def switchDesktop(self, desktop_id):
+        def change():
+            self._desktops.switch(desktop_id)
+            return self._desktops.read()
+        self._background("xeneon-desktops", change)
+
+    def _audio_change(self, change):
+        # Its own thread: a change must never be skipped because a reading is still busy
+        items = self._all()
+        inputs = any(i["template"] == "xeneon-volumes" and i["settings"].get("showInputs") for i in items)
+        streams = any(i["template"] == "xeneon-app-volumes" for i in items)
+
+        def work():
+            change()
+            self._raw["audio"] = self._audio.read(inputs, streams)
+        threading.Thread(target=work, daemon=True).start()
+
+    @Slot(str, str, int)
+    def setVolume(self, kind, name, percent):
+        self._audio_change(lambda: self._audio.set_volume(kind, name, percent))
+
+    @Slot(str, str)
+    def toggleMute(self, kind, name):
+        self._audio_change(lambda: self._audio.toggle_mute(kind, name))
+
+    @Slot(str)
+    def setDefaultOutput(self, name):
+        self._audio_change(lambda: self._audio.set_default(name))
 
     @staticmethod
     def _find_apps(text):
