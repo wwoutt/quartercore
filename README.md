@@ -167,6 +167,8 @@ not audited by an independent developer.
     crypto and stocks, and **rain** in the next two hours with the Buienradar map.
   - **Outside** (0.37): **air quality and pollen**, **sun and moon**, **travel time**
     by car, **departures** of buses, trams and trains, and a **photo slideshow**.
+  - **Of the day and web pages** (0.38): a **quote or word of the day** and a
+    **web page** widget for any dashboard.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:

@@ -3,6 +3,17 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.38.0 (2026-12-24)
+
+The last two widgets of the list of 100 ideas:
+
+- **Of the day**: a quote or a word with its meaning, the same all day and a new one
+  tomorrow. Quotes of old writers and proverbs, words in English or Dutch (by the
+  language of the app), or your own file with one per line. Nothing is fetched.
+- **Web page**: any page in the kiosk, such as a Home Assistant or Grafana dashboard.
+  Logins stay in a profile of its own; links to other sites can be blocked, the page
+  can be zoomed, reloaded on a timer, and made look-only.
+
 ## 0.37.0 (2026-12-24)
 
 Five new kiosk widgets:
