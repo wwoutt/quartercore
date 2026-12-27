@@ -3,6 +3,17 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.42.0 (2026-12-27)
+
+- **All widgets in one window**: "Add widget" and "Widget store" became one. It shows every
+  widget with what it does, in groups (computer, gaming, smart home, ...), with a search field.
+  Widgets of the store are between the others, marked "not installed". Widgets of the
+  community stay in a group of their own, because nobody reviewed them.
+
+- **Fixed**: the AIO widget showed a fan and 0.0 °C instead of the cooler, on an iCUE LINK hub
+  with fans that have no temperature sensor. The temperature widgets no longer show 0.0 °C for
+  such fans.
+
 ## 0.41.1 (2026-12-27)
 
 - **Fixed**: the buttons of the audio output, radio, scenes, rooms, shortcuts, Spotify, Steam
