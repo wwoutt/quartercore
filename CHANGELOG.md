@@ -3,6 +3,12 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.41.1 (2026-12-27)
+
+- **Fixed**: the buttons of the audio output, radio, scenes, rooms, shortcuts, Spotify, Steam
+  games and board temperature widgets now fill the whole widget, whatever its size, and their
+  text grows along. Before, a high widget stayed partly empty.
+
 ## 0.41.0 (2026-12-27)
 
 Every device OpenLinkHub knows now has a page in Quartercore:
