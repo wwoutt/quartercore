@@ -216,7 +216,8 @@ not audited by an independent developer.
     almost empty battery.
   - **XENEON EDGE layout editor** (native): the kiosk as a live preview; drag
     widgets to move them and the corner to resize them on the 24 × 12 grid,
-    show, hide, add and remove widgets, and change their settings (colours,
+    show, hide and remove widgets, add one from a window that shows them all in
+    groups with what they do, and change their settings (colours,
     texts, sizes, scale, unit, device and sensor, city with search, ...).
     Quartercore keeps the layout in `~/.config/Quartercore/xeneon-edge.json`;
     the first time it takes over the layout of the fork's web editor and the

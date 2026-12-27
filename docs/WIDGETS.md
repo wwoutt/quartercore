@@ -13,8 +13,9 @@ other people made.
 
 ## Use a widget
 1. Open **XENEON EDGE layout** in Quartercore.
-2. **Widget store** installs a widget. **Add widget** puts it in the layout; own
-   widgets are listed as "(own widget)".
+2. **Add widget** opens a window with all widgets. **Own and from the store** has your
+   own widgets and those of the store: **View and install** installs one, **Add** puts
+   it in the layout.
 3. Select the widget. If it has settings, such as a server address or a token,
    fill them in on the right and click **Save settings**. They are saved right
    away, separately from the layout.
@@ -159,8 +160,8 @@ only, data scripts that only read data, and action scripts that only allow what
 the widget is meant to do.
 
 ## The store
-**Widget store** in the layout editor shows widgets made by others:
-- **Reviewed**: the catalog
+**Add widget** in the layout editor also shows widgets made by others:
+- **Own and from the store**: the reviewed catalog
   [wwoutt/quartercore-widgets](https://github.com/wwoutt/quartercore-widgets).
   Widgets are reviewed before they are added, and every downloaded file is
   checked against the SHA-256 in its `index.json`.

@@ -311,6 +311,21 @@ class AioTest(unittest.TestCase):
         self.assertIsNone(e.find_aio(self.devices, "OTHER"))
         self.assertIsNone(e.find_aio({}))
 
+    def test_fans_are_no_aio(self):
+        def channel(name, temperature, speed):
+            return {"Device": name, "TemperatureString": "%.1f °C" % temperature, "Temperature": temperature, "Speed": speed}
+        # OpenLinkHub gives fans without a sensor 0.0 °C; QX fans do have a sensor
+        devices = {"HUB": {"Devices": {
+            "1": channel("iCUE LINK RX RGB", 0, "686 RPM"), "2": channel("iCUE LINK QX RGB", 31.5, "2500 RPM"),
+            "19": channel("iCUE LINK TITAN 360", 26.3, "2372 RPM")}}}
+        self.assertEqual(e.find_aio(devices), ("iCUE LINK TITAN 360", 26.3, 2372))
+        self.assertIsNone(e.find_aio({"HUB": {"Devices": {"1": channel("iCUE LINK RX RGB", 0, "686 RPM")}}}))
+        real = e.real_temperatures(devices)["HUB"]["Devices"]
+        self.assertEqual([real[c]["TemperatureString"] for c in ("1", "2", "19")], ["", "31.5 °C", "26.3 °C"])
+        self.assertEqual(real["1"]["Speed"], "686 RPM")
+        self.assertIsNone(e.device_value(e.real_temperatures(devices), {"deviceId": "HUB", "channelId": 1, "unit": "°C"}, True))
+        self.assertIsNone(e.real_temperatures(None))
+
     def test_view(self):
         v = e.aio_view(("TITAN", 41.0, 2400), [20, 32.5, 45], {"warnAt": 40, "unit": "°C"})
         self.assertEqual((v["liquid"], v["pump"], v["warning"]), ("41.0 °C", "2400 RPM", True))

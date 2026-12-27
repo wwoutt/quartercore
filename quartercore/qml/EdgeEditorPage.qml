@@ -25,7 +25,7 @@ Flickable {
     Component.onCompleted: { edge.setPreview(true); edgeEditor.refreshChoices(); Qt.callLater(showReview) }
     Component.onDestruction: edge.setPreview(false)
 
-    WidgetStore { id: store }
+    WidgetBrowser { id: store }
 
     // An update that runs code of the community: read it in the store first
     function showReview() {
@@ -70,13 +70,6 @@ Flickable {
             Button {
                 text: qsTr("Add widget")
                 icon.name: "list-add"
-                enabled: edgeEditor.available.length > 0
-                onClicked: addWidget.open()
-                AddWidget { id: addWidget; y: parent.height + 4 }
-            }
-            Button {
-                text: qsTr("Widget store")
-                icon.name: "get-hot-new-stuff"
                 onClicked: store.open()
             }
             UpdateButton {}

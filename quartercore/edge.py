@@ -669,16 +669,31 @@ def storage_temperatures(data, settings):
     return rows
 
 
+def real_temperatures(devices):
+    """/api/stats/devices without the temperatures that aren't there: OpenLinkHub gives a fan without
+    a sensor 0.0 °C (iCUE LINK RX RGB, for example)."""
+    if not isinstance(devices, dict):
+        return devices
+    return {serial: dict(device, Devices={
+        channel: dict(s, TemperatureString="") if not s.get("Temperature") else s
+        for channel, s in (device.get("Devices") or {}).items()}) for serial, device in devices.items()}
+
+
+# Fans can have a temperature sensor too (iCUE LINK QX RGB), so the name of a pump goes first
+PUMP_NAME = re.compile(r"TITAN|NAUTILUS|PUMP|AIO|\bH\d{2,3}i|\bXD\d", re.IGNORECASE)
+
+
 def find_aio(devices, serial=""):
-    """The AIO cooler: the first device channel with both a temperature (liquid) and a speed (pump),
-    on the chosen device or any. Returns (name, liquid °C, pump RPM) or None."""
+    """The AIO cooler: the device channel with both a temperature (liquid) and a speed (pump), on the
+    chosen device or any; a pump by its name, else the fastest. Returns (name, liquid °C, pump RPM) or None."""
+    found = []
     for key, device in sorted((devices or {}).items()):
         if serial and key != serial:
             continue
         for _channel, s in sorted((device.get("Devices") or {}).items(), key=lambda kv: int(kv[0])):
-            if s.get("TemperatureString") and s.get("Speed") and s.get("Temperature") is not None:
-                return s.get("Device") or "", float(s["Temperature"]), number(s.get("Speed"))
-    return None
+            if s.get("TemperatureString") and s.get("Speed") and s.get("Temperature"):
+                found.append((s.get("Device") or "", float(s["Temperature"]), number(s.get("Speed"))))
+    return max(found, key=lambda f: (bool(PUMP_NAME.search(f[0])), f[2] or 0), default=None)
 
 
 def liquid_temperature(devices):
@@ -1274,7 +1289,7 @@ class Edge(QObject):
     def _store(self, name):
         def done(ok, data, error):
             value = data.get("data") if ok and data.get("status") == 1 else None
-            self._raw[name] = value
+            self._raw[name] = real_temperatures(value) if name == "devices" else value
             self._rebuild()
         return done
 

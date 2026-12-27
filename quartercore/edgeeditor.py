@@ -10,7 +10,8 @@
 # otherwise it starts with the upstream default widgets. Changes are a draft
 # until they are saved; the kiosk shows them right after saving.
 # Modified by wwoutt, 2026-11-11: own HTML widgets (customwidgets/) can be added
-# Modified by wwoutt, 2026-12-27: pages, copies, undo and redo, backups, export and import
+# Modified by wwoutt, 2026-12-27: pages, copies, undo and redo, backups, export and import;
+# what every widget does and its group, for the window with all widgets
 
 import copy
 import json
@@ -28,7 +29,8 @@ from . import media
 from . import systemwidgets as system
 from . import sensors
 from .batteries import other_batteries
-from .edge import WIDGET_DEFAULTS, widget_settings
+from . import widgetcatalog
+from .edge import WIDGET_DEFAULTS, real_temperatures, widget_settings
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 
@@ -260,15 +262,25 @@ class EdgeEditor(QObject):
 
     @Property("QVariantList", notify=changed)
     def available(self):
-        """All built-in widgets, with how many the layout has, and the own widgets that aren't in it yet."""
+        """All built-in and own widgets, with what they do and how many the layout has."""
         count = {}
         for item in self._draft:
-            count[item["widgetId"]] = count.get(item["widgetId"], 0) + 1
-        own = {i["custom"] for i in self._draft if i.get("custom")}
-        return [{"id": k, "custom": "", "name": self.tr(WIDGET_NAMES[k]), "count": count.get(k, 0)}
-                for k in sorted(WIDGET_DEFAULTS)] + [
-            {"id": 0, "custom": w["id"], "name": self.tr("%1 (own widget)").replace("%1", w["name"]), "count": 0}
-            for w in (self.custom_widgets.widgets if self.custom_widgets else []) if w["id"] not in own]
+            kind = item.get("custom") or item["widgetId"]
+            count[kind] = count.get(kind, 0) + 1
+        found = []
+        for k in sorted(WIDGET_DEFAULTS):
+            category, description = widgetcatalog.WIDGETS[k]
+            found.append({"id": k, "custom": "", "name": self.tr(WIDGET_NAMES[k]), "category": category,
+                          "description": self.tr(description), "count": count.get(k, 0)})
+        for w in self.custom_widgets.widgets if self.custom_widgets else []:
+            found.append({"id": 0, "custom": w["id"], "name": w["name"], "category": "own",
+                          "description": w.get("description") or "", "count": count.get(w["id"], 0),
+                          "removable": bool(w.get("store"))})
+        return found
+
+    @Property("QVariantList", constant=True)
+    def categories(self):
+        return [{"value": value, "name": self.tr(name)} for value, name in widgetcatalog.CATEGORIES]
 
     @Property(bool, notify=selectionChanged)
     def sharesSource(self):
@@ -617,7 +629,7 @@ class EdgeEditor(QObject):
     def refreshChoices(self):
         """Devices and sensors for the settings form (still from OpenLinkHub)."""
         def stats(ok, data, error):
-            self._stats = (data or {}).get("data") or {} if ok else {}
+            self._stats = real_temperatures((data or {}).get("data") or {}) if ok else {}
             self._choices_arrived()
 
         def tray(ok, data, error):
