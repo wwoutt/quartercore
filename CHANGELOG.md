@@ -3,6 +3,45 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.41.0 (2026-12-27)
+
+Every device OpenLinkHub knows now has a page in Quartercore:
+
+- **Controllers have their own page**: the SCUF ENVISION PRO and ENVISION PRO V2, on the
+  cable or wireless. Effect, brightness and colour, vibration left and right, the
+  thumbsticks as a mouse, a curve with four presets and dead zones for both sticks and
+  triggers, sleep timer, device profiles and all buttons. OpenLinkHub still drives the
+  controller. Not tested on a real one: reports are welcome.
+- **Commander hubs and coolers have their own page**: Commander Core, Core XT, DUO and PRO,
+  the all-in-one coolers that connect by USB, and the CORSAIR ONE. Speed and temperature of
+  every fan, pump and probe, a temperature profile or pump speed for each, effects and own
+  colours, labels, the LED ports, the screen on the pump, RGB cluster, OpenRGB and device
+  profiles. OpenLinkHub still drives the cooler and protects it against overheating. Not
+  tested on real ones: reports are welcome. Colours per LED and pictures for the screen
+  are still set in the browser.
+- **Lighting, screens and the NEXUS have their own page**: Lighting Node CORE and PRO, LT100,
+  the ST100 headset stand, the MM700 and MM800 mouse mats, the XC7 and NAUTILUS LCD screens
+  and the iCUE NEXUS. Effects, brightness, zone colours on a drawing of the device, the LED
+  ports, the light a device shows when OpenLinkHub has stopped, the equalizer of the ST100,
+  what a screen shows, and device profiles. Not tested on real ones: reports are welcome.
+  Pictures for a screen are still chosen in the browser, and so is a cooler's temperature
+  on the NEXUS.
+- **Memory has its own page**: temperature, effect and own colours per module, brightness, RGB
+  cluster, OpenRGB and device profiles. Not tested on real modules: reports are welcome.
+- **Motherboard fan headers have their own page**, for the boards OpenLinkHub knows: speed,
+  temperature profile and who drives each fan, the motherboard or OpenLinkHub. Not tested on a
+  real one: reports are welcome.
+- Power supplies with the older USB dongle use the power supply page.
+- The tray menu sets the speed of the Commander hubs and coolers too.
+- **Fixed**: quiet mode, game mode and the tray menu could send a temperature profile to a pump
+  that only knows fixed speeds. OpenLinkHub then put the pump on its slowest speed without
+  saying so. Such a pump is now left alone, and so are fans the motherboard drives itself.
+- **Fixed**: the quiet mode widget stayed "off" when one fan or pump couldn't have the quiet
+  profile, so it couldn't be turned back to normal.
+- **Fixed**: an equalizer slider could let go halfway, when the page was refreshed during the drag.
+- **Fixed**: dragging a point of a temperature profile up or down could scroll the page
+  instead, which left the point halfway.
+
 ## 0.40.0 (2026-12-27)
 
 The kiosk, for every computer:
