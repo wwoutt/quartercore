@@ -1,6 +1,7 @@
 // Board temperatures: motherboard, chipset, VRM and memory sensors (hwmon, like lm-sensors)
 // Author: wwoutt (2026-12-23), written by Claude (Anthropic)
 // License: GPL-3.0 or later
+// Modified by wwoutt, 2026-12-27: the tiles fill the whole widget
 
 import QtQuick
 import QtQuick.Controls
@@ -20,19 +21,21 @@ EdgeCard {
         font.pixelSize: card.unit * 0.95
     }
 
-    Grid {
+    FillGrid {
         id: grid
         visible: !!info.available
         anchors.fill: parent
-        readonly property int count: (info.sensors || []).length
-        columns: Math.max(1, Math.min(count, Math.round(Math.sqrt(count * width / Math.max(1, height) / 1.6))))
-        readonly property int rowCount: Math.max(1, Math.ceil(count / columns))
+        count: (info.sensors || []).length
+        aspect: 1.6
+        unit: card.unit
         spacing: 6
         Repeater {
             model: info.sensors || []
             delegate: Rectangle {
-                width: (grid.width - grid.spacing * (grid.columns - 1)) / grid.columns
-                height: Math.min(card.unit * 4, (grid.height - grid.spacing * (grid.rowCount - 1)) / grid.rowCount)
+                x: grid.cellX(index)
+                y: grid.cellY(index)
+                width: grid.cellWidth(index)
+                height: grid.cellHeight
                 radius: 8
                 color: modelData.warn ? "#7f1d1d" : "#18202a"
                 border.color: modelData.warn ? "#f87171" : "#2a3442"
@@ -44,7 +47,7 @@ EdgeCard {
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData.value + " " + (info.unit || "")
                         color: modelData.warn ? "#fecaca" : card.accent
-                        font.pixelSize: Math.min(card.unit * 1.3, parent.width / 4)
+                        font.pixelSize: Math.min(grid.textUnit(3) * 1.3, parent.width / 4)
                         font.bold: true
                     }
                     Label {
@@ -53,7 +56,7 @@ EdgeCard {
                         text: modelData.name
                         elide: Text.ElideRight
                         color: card.subTextColor
-                        font.pixelSize: card.unit * 0.7
+                        font.pixelSize: grid.textUnit(3) * 0.7
                     }
                 }
             }

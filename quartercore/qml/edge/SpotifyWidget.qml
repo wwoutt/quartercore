@@ -1,6 +1,7 @@
 // Spotify playlists as buttons: a tap plays it in the Spotify app (or opens it when Spotify isn't running)
 // Author: wwoutt (2026-12-24), written by Claude (Anthropic)
 // License: GPL-3.0 or later
+// Modified by wwoutt, 2026-12-27: the buttons fill the whole widget
 
 import QtQuick
 import QtQuick.Controls
@@ -31,7 +32,7 @@ EdgeCard {
         font.pixelSize: card.unit * 0.7
     }
 
-    Grid {
+    FillGrid {
         id: grid
         visible: !!info.available
         anchors.top: parent.top
@@ -39,15 +40,17 @@ EdgeCard {
         anchors.right: parent.right
         anchors.bottom: hint.visible ? hint.top : parent.bottom
         anchors.bottomMargin: hint.visible ? 6 : 0
-        readonly property int count: (info.buttons || []).length
-        columns: Math.max(1, Math.min(count, Math.round(Math.sqrt(count * width / Math.max(1, height) / 2.2))))
-        readonly property int rowCount: Math.max(1, Math.ceil(count / columns))
+        count: (info.buttons || []).length
+        aspect: 2.2
+        unit: card.unit
         spacing: 8
         Repeater {
             model: info.buttons || []
             delegate: Rectangle {
-                width: (grid.width - grid.spacing * (grid.columns - 1)) / grid.columns
-                height: Math.min(card.unit * 4, (grid.height - grid.spacing * (grid.rowCount - 1)) / grid.rowCount)
+                x: grid.cellX(index)
+                y: grid.cellY(index)
+                width: grid.cellWidth(index)
+                height: grid.cellHeight
                 radius: 10
                 color: touch.pressed ? card.accent : "#18202a"
                 border.color: modelData.ok ? Qt.darker(card.accent, 1.6) : "#7f1d1d"
@@ -56,12 +59,12 @@ EdgeCard {
                     anchors.margins: 6
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                     text: modelData.ok ? modelData.name : modelData.name + "\n" + qsTr("(not a Spotify link)")
                     color: touch.pressed ? "#07090c" : card.textColor
-                    font.pixelSize: card.unit * 0.85
+                    font.pixelSize: grid.textUnit(2) * 0.85
                     font.bold: true
                 }
                 MouseArea {

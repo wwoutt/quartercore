@@ -1,6 +1,7 @@
 // Shortcut buttons: key combinations, KDE shortcuts, commands and links, one tap each
 // Author: wwoutt (2026-12-23), written by Claude (Anthropic)
 // License: GPL-3.0 or later
+// Modified by wwoutt, 2026-12-27: the buttons fill the whole widget
 
 import QtQuick
 import QtQuick.Controls
@@ -21,20 +22,22 @@ EdgeCard {
         font.pixelSize: card.unit
     }
 
-    Grid {
+    FillGrid {
         id: grid
         visible: !!info.available
         anchors.fill: parent
-        readonly property int count: (info.buttons || []).length
-        columns: card.settings.columns > 0 ? Math.min(Math.max(1, count), card.settings.columns)
-                                            : Math.max(1, Math.min(count, Math.round(Math.sqrt(count * width / Math.max(1, height) / 1.8))))
-        readonly property int rowCount: Math.max(1, Math.ceil(count / columns))
+        count: (info.buttons || []).length
+        wantedColumns: card.settings.columns || 0
+        aspect: 1.8
+        unit: card.unit
         spacing: 8
         Repeater {
             model: info.buttons || []
             delegate: Rectangle {
-                width: (grid.width - grid.spacing * (grid.columns - 1)) / grid.columns
-                height: Math.min(card.unit * 4, (grid.height - grid.spacing * (grid.rowCount - 1)) / grid.rowCount)
+                x: grid.cellX(index)
+                y: grid.cellY(index)
+                width: grid.cellWidth(index)
+                height: grid.cellHeight
                 radius: 10
                 opacity: modelData.works ? 1 : 0.45
                 color: touch.pressed ? card.accent : "#18202a"
@@ -48,7 +51,7 @@ EdgeCard {
                         textFormat: Text.PlainText
                         text: modelData.label
                         color: touch.pressed ? "#07090c" : card.textColor
-                        font.pixelSize: card.unit * 0.95
+                        font.pixelSize: grid.textUnit(2.6) * 0.95
                         font.bold: true
                         elide: Text.ElideRight
                     }
@@ -61,7 +64,7 @@ EdgeCard {
                             : !modelData.works ? qsTr("needs ydotoold")
                             : modelData.target
                         color: card.subTextColor
-                        font.pixelSize: card.unit * 0.6
+                        font.pixelSize: grid.textUnit(2.6) * 0.6
                         elide: Text.ElideRight
                     }
                 }

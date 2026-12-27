@@ -1,6 +1,7 @@
 // Internet radio: favourite stations as buttons, played by Quartercore itself; volume below
 // Author: wwoutt (2026-12-24), written by Claude (Anthropic)
 // License: GPL-3.0 or later
+// Modified by wwoutt, 2026-12-27: the buttons fill the whole widget
 
 import QtQuick
 import QtQuick.Controls
@@ -27,19 +28,21 @@ EdgeCard {
         anchors.fill: parent
         spacing: 6
 
-        Grid {
+        FillGrid {
             id: grid
             Layout.fillWidth: true
             Layout.fillHeight: true
-            readonly property int count: (info.stations || []).length
-            columns: Math.max(1, Math.min(count, Math.round(Math.sqrt(count * width / Math.max(1, height) / 2.2))))
-            readonly property int rowCount: Math.max(1, Math.ceil(count / columns))
+            count: (info.stations || []).length
+            aspect: 2.2
+            unit: card.unit
             spacing: 8
             Repeater {
                 model: info.stations || []
                 delegate: Rectangle {
-                    width: (grid.width - grid.spacing * (grid.columns - 1)) / grid.columns
-                    height: Math.min(card.unit * 4, (grid.height - grid.spacing * (grid.rowCount - 1)) / grid.rowCount)
+                    x: grid.cellX(index)
+                    y: grid.cellY(index)
+                    width: grid.cellWidth(index)
+                    height: grid.cellHeight
                     radius: 10
                     color: modelData.playing ? card.accent : touch.pressed ? "#243040" : "#18202a"
                     border.color: modelData.ok ? (modelData.playing ? card.accent : "#2a3442") : "#7f1d1d"
@@ -48,12 +51,12 @@ EdgeCard {
                         anchors.margins: 6
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        wrapMode: Text.WordWrap
+                        wrapMode: Text.Wrap
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: (modelData.playing ? (info.buffering ? "⏳ " : "▶ ") : "") + modelData.name
                         color: modelData.playing ? "#07090c" : modelData.ok ? card.textColor : "#f87171"
-                        font.pixelSize: card.unit * 0.85
+                        font.pixelSize: grid.textUnit(2) * 0.85
                         font.bold: true
                     }
                     MouseArea {
