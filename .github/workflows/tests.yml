@@ -1,0 +1,31 @@
+# Runs the tests for every push and pull request
+# Author: wwoutt (2026-12-27), written by Claude (Anthropic)
+# License: GPL-3.0 or later
+
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install Qt for Python
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dbus libegl1 libgl1 libopengl0 libxkbcommon0 libdbus-1-3 libgssapi-krb5-2 libfontconfig1 libglib2.0-0t64 libnss3 libasound2t64 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbfile1 libxfixes3 libva2 libva-drm2 libpulse0
+          pip install PySide6
+      - name: Run the tests
+        run: dbus-run-session -- tools/run-tests.sh

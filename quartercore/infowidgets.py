@@ -84,12 +84,38 @@ def parse_feed(data, count=8):
 
 
 def feed_url(text):
-    text = (text or "").strip()
-    return text if re.match(r"https?://[^\s]+$", text) else ""
+    """The first feed address (a widget can have several, see feed_urls)."""
+    urls = feed_urls(text)
+    return urls[0] if urls else ""
+
+
+def feed_urls(text):
+    """Up to 5 http(s) feed addresses, separated by spaces or new lines."""
+    return [u for u in (text or "").split() if re.match(r"https?://\S+$", u)][:5]
 
 
 def fetch_feed(url, count=8, get=homelab._get):
     return parse_feed(get(url, timeout=12, limit=2 << 20)[0], count)
+
+
+def fetch_feeds(urls, count=8, get=None):
+    """One feed as before; several mixed, newest first, each item with the name of its feed."""
+    def fetch(url):
+        return fetch_feed(url, count) if get is None else fetch_feed(url, count, get)
+    if len(urls) == 1:
+        return fetch(urls[0])
+    items, failed = [], 0
+    for url in urls:
+        try:
+            feed = fetch(url)
+        except Exception:
+            failed += 1
+            continue
+        items += [dict(i, source=feed["title"]) for i in feed["items"]]
+    if failed == len(urls):
+        raise OSError("no feed could be read")
+    items.sort(key=lambda i: -(i["time"] or 0))
+    return {"title": "", "items": items[:count]}
 
 
 def news_view(settings, found):

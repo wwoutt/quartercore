@@ -180,6 +180,39 @@ def initial_headset():
     }
 
 
+def initial_mouse(template="m75W.html", usb=False, **profile):
+    """A mouse with the fields most upstream drivers have; "template" decides what the page shows."""
+    colors = [(255, 0, 0), (255, 165, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)]
+    names = {0: "None", 1: "Media Keys", 2: "DPI", 3: "Keyboard", 8: "Sniper", 9: "Mouse", 10: "Macro",
+             11: "Profile Switch", 23: "Global Profile"}
+    def button(name, **fields):
+        return dict({"name": name, "default": True, "actionType": 0, "actionCommand": 0, "actionHold": False,
+                     "onRelease": False, "deviceId": ""}, **fields)
+    return {
+        "serial": "MS1", "product": "M75 WIRELESS", "firmware": "5.7.71", "Template": template,
+        "Connected": True, "Usb": usb, "BatteryLevel": 64, "MinDPI": 100, "MaxDPI": 26000,
+        "userProfiles": {"default": {"Active": True}}, "profileOrder": ["default"],
+        "DeviceProfile": dict({
+            "RGBProfile": "mouse", "BrightnessSlider": 100, "PollingRate": 4, "SleepMode": 15, "LiftHeight": 2,
+            "AngleSnapping": 0, "ButtonOptimization": 1, "LeftHandMode": 0, "RGBCluster": False,
+            "OpenRGBIntegration": False, "SurfaceSelection": 0, "MultiGesture": 0,
+            "DPIColor": rgb(0, 255, 255), "SniperColor": rgb(255, 0, 255),
+            "ZoneColors": {"0": {"Name": "Bottom", "Color": rgb(255, 0, 0)}, "1": {"Name": "Logo", "Color": rgb(255, 255, 0)}},
+            "Profiles": {str(i): {"name": "Stage %d" % (i + 1), "Value": v, "Color": rgb(*colors[i]), "Sniper": False}
+                         for i, v in enumerate((400, 800, 1200, 1600, 3200))},
+            "Tilts": {str(i): {"Name": n + " Tilt", "Value": 20} for i, n in enumerate(("Left", "Right", "Forward", "Back"))},
+        }, **profile),
+        "RGBModes": ["mouse", "off", "rainbow", "static"],
+        "PollingRates": {"0": "Not Set", "1": "125 Hz / 8 msec", "4": "1000 Hz / 1 msec"},
+        "SleepModes": {"1": "1 minute", "15": "15 minutes", "60": "1 hour"},
+        "LiftHeights": {"2": "Low", "3": "Medium", "4": "High"},
+        "SurfaceSelections": {"0": "Default", "1": "MM Glass"},
+        "KeyAssignment": {"1": button("Left Click"), "2": button("Right Click"), "4": button("Middle Click"),
+                          "8": button("Forward", default=False, actionType=23, deviceId="game1")},
+        "KeyAssignmentTypes": {str(k): v for k, v in names.items()},
+    }
+
+
 # XENEON EDGE: two sets of widgets, so all 16 can be checked (OpenLinkHub has 11 areas)
 EDGE_AREAS = {
     1: [(1, 1), (2, 2), (3, 6), (4, 7), (5, 8), (6, 9), (7, 10), (8, 11), (9, 3), (10, 5), (11, 4)],

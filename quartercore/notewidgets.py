@@ -485,7 +485,16 @@ def zone_list(text):
     return out[:8]
 
 
-def clocks_view(zones, now=None, seconds=False):
+def clock_text(moment, seconds=False, twelve=False):
+    """09:41, 09:41:05, or with twelve 9:41 AM (AM/PM the same in every language)."""
+    if not twelve:
+        return moment.strftime("%H:%M:%S" if seconds else "%H:%M")
+    hour = moment.hour % 12 or 12
+    return "%d:%02d%s %s" % (hour, moment.minute, ":%02d" % moment.second if seconds else "",
+                             "AM" if moment.hour < 12 else "PM")
+
+
+def clocks_view(zones, now=None, seconds=False, twelve=False):
     now = now or datetime.datetime.now().astimezone()
     here = now.utcoffset()
     rows = []
@@ -496,7 +505,7 @@ def clocks_view(zones, now=None, seconds=False):
         there = now.astimezone(zone)
         days = (there.date() - now.date()).days
         hours = (there.utcoffset() - here).total_seconds() / 3600
-        rows.append({"name": name, "unknown": False, "time": there.strftime("%H:%M:%S" if seconds else "%H:%M"),
+        rows.append({"name": name, "unknown": False, "time": clock_text(there, seconds, twelve),
                      "day": "+1" if days > 0 else "-1" if days < 0 else "",
                      "offset": "" if hours == 0 else "%+g h" % hours,
                      "night": not 7 <= there.hour < 22})

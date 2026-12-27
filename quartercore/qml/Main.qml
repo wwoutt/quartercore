@@ -101,9 +101,25 @@ ApplicationWindow {
                     }
                 }
 
+                UpdateButton {
+                    Layout.fillWidth: true
+                    Layout.margins: 8
+                }
+                Label {
+                    visible: appUpdates.error !== "" && appUpdates.count > 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                    color: "#f67400"
+                    font.pixelSize: 12
+                    text: appUpdates.error
+                }
+
                 ItemDelegate {
                     Layout.fillWidth: true
-                    text: qsTr("XENEON EDGE layout")
+                    text: qsTr("Kiosk layout")
                     icon.name: "video-display"
                     highlighted: window.section === "edge"
                     onClicked: window.section = "edge"
@@ -142,6 +158,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 source: window.section === "settings" ? "SettingsPage.qml"
                       : window.section === "edge" ? "EdgeEditorPage.qml"
+                      : !backend.connected && window.section === "" ? "Overview.qml"
                       : !backend.connected ? "Disconnected.qml"
                       : window.section === "profiles" ? "ProfilesPage.qml"
                       : window.section === "lighting" ? "LightingPage.qml"
@@ -150,6 +167,7 @@ ApplicationWindow {
                       : backend.active.page === "psu" ? "PsuPage.qml"
                       : backend.active.page === "keyboard" ? "KeyboardPage.qml"
                       : backend.active.page === "headset" ? "HeadsetPage.qml"
+                      : backend.active.page === "mouse" ? "MousePage.qml"
                       : backend.active.page === "xeneon" ? "XeneonPage.qml"
                       : backend.active.page === "web" ? "WebOnly.qml"
                       : "Loading.qml"

@@ -4,6 +4,7 @@
 //
 // Tested on the HS80 MAX WIRELESS. Like the web interface, the settings are
 // only shown while the headset is switched on.
+// Modified by wwoutt, 2026-12-27: every headset, with only the settings it has
 
 import QtQuick
 import QtQuick.Controls
@@ -19,8 +20,9 @@ Flickable {
     // Unsaved edits: equalizer band id -> value, zone id -> colour
     property var eq: ({})
     property var zones: ({})
-    // OpenLinkHub keeps the default and the active profile
-    readonly property var deletable: (hs.userProfiles || []).filter(p => p !== "default" && p !== hs.userProfile)
+
+    readonly property string serial: hs.serial || ""
+    onSerialChanged: { eq = ({}); zones = ({}) }
 
     function hex(c) {
         const h = v => ("0" + Math.round(v * 255).toString(16)).slice(-2)
@@ -46,28 +48,13 @@ Flickable {
                 spacing: 0
                 Label { text: hs.product || ""; font.pixelSize: 26 }
                 Label {
-                    text: (hs.connected ? qsTr("Battery %1 %").arg(hs.battery || 0) : qsTr("Switched off")) + " · "
+                    text: (!hs.connected ? qsTr("Switched off") + " · " : hs.hasBattery ? qsTr("Battery %1 %").arg(hs.battery || 0) + " · " : "")
                           + (hs.drivenBy === "quartercore-core" ? qsTr("Driven by quartercore-core") : qsTr("Driven by OpenLinkHub"))
                     opacity: 0.6
                 }
             }
             Item { Layout.fillWidth: true }
-            Label { text: qsTr("Profile"); visible: hs.connected }
-            ComboBox {
-                visible: hs.connected
-                model: hs.userProfiles || []
-                currentIndex: (hs.userProfiles || []).indexOf(hs.userProfile)
-                onActivated: headset.setUserProfile(currentText)
-            }
-            Button { text: qsTr("Save as…"); visible: hs.connected; onClicked: saveProfile.open() }
-            ToolButton {
-                visible: hs.connected
-                icon.name: "edit-delete"
-                enabled: page.deletable.length > 0
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Delete a profile")
-                onClicked: deleteProfile.open()
-            }
+            UserProfiles { visible: !!hs.connected; controller: headset }
             Button {
                 text: qsTr("Open in browser")
                 icon.name: "internet-web-browser"
@@ -88,7 +75,7 @@ Flickable {
 
         // Lighting
         Frame {
-            visible: hs.connected
+            visible: !!hs.connected && !!hs.hasLighting
             Layout.fillWidth: true
             GridLayout {
                 anchors.fill: parent
@@ -155,7 +142,7 @@ Flickable {
 
         // Sound
         Frame {
-            visible: hs.connected
+            visible: !!hs.connected && (hs.equalizer || []).length > 0
             Layout.fillWidth: true
             ColumnLayout {
                 anchors.fill: parent
@@ -238,9 +225,9 @@ Flickable {
             }
         }
 
-        // Microphone, sidetone and sleep
+        // Microphone, sidetone, noise cancelling, wheels and sleep
         Frame {
-            visible: hs.connected
+            visible: !!hs.connected && (!!hs.hasSidetone || !!hs.hasMicLed || (hs.sleepModes || []).length > 0)
             Layout.fillWidth: true
             GridLayout {
                 anchors.fill: parent
@@ -251,6 +238,7 @@ Flickable {
                 Switch {
                     Layout.columnSpan: 2
                     visible: !!hs.hasSidetone
+                    enabled: !!hs.sidetone || !hs.noiseMode
                     text: qsTr("Sidetone (hear your own voice)")
                     checked: !!hs.sidetone
                     onToggled: headset.setSidetone(checked)
@@ -268,6 +256,44 @@ Flickable {
                         Binding on value { when: !sidetone.pressed; value: hs.sidetoneValue || 0 }
                     }
                     Label { text: Math.round(sidetone.value) + " %"; Layout.preferredWidth: 45 }
+                }
+
+                Label { text: qsTr("Noise cancelling"); visible: (hs.noiseModes || []).length > 0 }
+                ComboBox {
+                    Layout.fillWidth: true
+                    visible: (hs.noiseModes || []).length > 0
+                    enabled: !hs.sidetone || !!hs.noiseMode
+                    textRole: "label"
+                    valueRole: "value"
+                    model: (hs.noiseModes || []).map(o => ({ value: o.value, label: qsTr(o.name) }))
+                    currentIndex: (hs.noiseModes || []).findIndex(o => o.value === hs.noiseMode)
+                    onActivated: headset.setNoiseMode(currentValue)
+                }
+                Label {
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    visible: (hs.noiseModes || []).length > 0
+                    wrapMode: Text.WordWrap
+                    opacity: 0.6
+                    text: qsTr("Noise cancelling and sidetone don't work at the same time.")
+                }
+                Repeater {
+                    model: hs.wheels || []
+                    delegate: RowLayout {
+                        id: wheel
+                        required property var modelData
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        Label { text: qsTr(wheel.modelData.name) }
+                        ComboBox {
+                            Layout.fillWidth: true
+                            textRole: "label"
+                            valueRole: "value"
+                            model: (hs.wheelOptions || []).map(o => ({ value: o.value, label: qsTr(o.name) }))
+                            currentIndex: (hs.wheelOptions || []).findIndex(o => o.value === wheel.modelData.value)
+                            onActivated: headset.setWheel(wheel.modelData.id, currentValue)
+                        }
+                    }
                 }
 
                 Switch {
@@ -290,120 +316,12 @@ Flickable {
             }
         }
 
-        // Buttons
-        Frame {
-            visible: hs.connected && (hs.buttons || []).length > 0
+        ButtonAssignments {
+            visible: !!hs.connected && (hs.buttons || []).length > 0
             Layout.fillWidth: true
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 8
-                Label { text: qsTr("Buttons"); font.bold: true }
-                Repeater {
-                    model: hs.buttons || []
-                    delegate: RowLayout {
-                        id: button
-                        Layout.fillWidth: true
-                        spacing: 10
-                        // Edited copy of the assignment; reset when the saved data changes
-                        property var work: Object.assign({}, modelData)
-                        readonly property var values: headset.buttonValues[String(work.type)] || []
-                        readonly property bool changed: JSON.stringify(work) !== JSON.stringify(modelData)
-                        function set(name, value) {
-                            const copy = Object.assign({}, work)
-                            copy[name] = value
-                            work = copy
-                        }
-
-                        Label { text: modelData.name; font.bold: true; Layout.preferredWidth: 110 }
-                        CheckBox {
-                            text: qsTr("Default action")
-                            checked: !!button.work.enabled
-                            onToggled: button.set("enabled", checked)
-                        }
-                        CheckBox {
-                            text: qsTr("Hold")
-                            enabled: !button.work.enabled
-                            checked: !!button.work.pressAndHold
-                            onToggled: button.set("pressAndHold", checked)
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Keeps sending the action until the button is released.")
-                        }
-                        CheckBox {
-                            text: qsTr("On release")
-                            enabled: !button.work.enabled
-                            checked: !!button.work.onRelease
-                            onToggled: button.set("onRelease", checked)
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Runs the action when the button is released instead of pressed.")
-                        }
-                        ComboBox {
-                            enabled: !button.work.enabled
-                            textRole: "label"
-                            valueRole: "value"
-                            model: (hs.buttonTypes || []).map(o => ({ value: o.value, label: qsTr(o.name) }))
-                            currentIndex: (hs.buttonTypes || []).findIndex(o => o.value === button.work.type)
-                            onActivated: {
-                                const list = headset.buttonValues[String(currentValue)] || []
-                                button.work = Object.assign({}, button.work,
-                                                            { type: currentValue, value: list.length > 0 ? list[0].value : 0 })
-                            }
-                        }
-                        ComboBox {
-                            Layout.fillWidth: true
-                            visible: button.values.length > 0
-                            enabled: !button.work.enabled
-                            editable: button.values.length > 20
-                            textRole: "name"
-                            valueRole: "value"
-                            model: button.values
-                            currentIndex: button.values.findIndex(o => o.value === button.work.value)
-                            onActivated: button.set("value", currentValue)
-                            onAccepted: {
-                                const i = find(editText, Qt.MatchContains)
-                                if (i >= 0) { currentIndex = i; button.set("value", button.values[i].value) }
-                            }
-                        }
-                        Item { Layout.fillWidth: true; visible: button.values.length === 0 }
-                        Button {
-                            text: qsTr("Save")
-                            icon.name: "document-save"
-                            enabled: button.changed
-                            highlighted: enabled
-                            onClicked: headset.setButton(modelData.keyId, button.work)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Dialog {
-        id: saveProfile
-        anchors.centerIn: parent
-        modal: true
-        title: qsTr("Save profile as")
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        onOpened: { profileName.text = ""; profileName.forceActiveFocus() }
-        onAccepted: headset.saveUserProfile(profileName.text)
-        TextField {
-            id: profileName
-            width: 260
-            placeholderText: qsTr("At least 3 letters or digits")
-            validator: RegularExpressionValidator { regularExpression: /[a-zA-Z0-9]*/ }
-            onAccepted: saveProfile.accept()
-        }
-    }
-
-    Dialog {
-        id: deleteProfile
-        anchors.centerIn: parent
-        modal: true
-        title: qsTr("Delete a profile")
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        onAccepted: headset.deleteUserProfile(deleteChoice.currentText)
-        ColumnLayout {
-            ComboBox { id: deleteChoice; Layout.fillWidth: true; model: page.deletable }
-            Label { text: qsTr("The default and the active profile can't be deleted.") }
+            buttons: hs.buttons || []
+            types: hs.buttonTypes || []
+            controller: headset
         }
     }
 }

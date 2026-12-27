@@ -2,6 +2,7 @@
 // Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 // License: GPL-3.0 or later
 // Modified by wwoutt, 2026-11-11: Home Assistant tiles in their own editor (HaTilesEditor.qml)
+// Modified by wwoutt, 2026-12-27: pick lists (tick devices, give them an own name)
 
 import QtQuick
 import QtQuick.Controls
@@ -19,6 +20,27 @@ ColumnLayout {
         if (!field.showIf) return true
         const parts = field.showIf.split("=")
         return String(values[parts[0]]) === parts[1]
+    }
+    // Pick lists: one "name=Own name" per ticked entry
+    function parsePick(text) {
+        const out = {}
+        String(text || "").split("\n").forEach(line => {
+            const at = line.indexOf("=")
+            const name = (at < 0 ? line : line.slice(0, at)).trim()
+            if (name) out[name] = at < 0 ? "" : line.slice(at + 1).trim()
+        })
+        return out
+    }
+    function pickOptions(found, chosen) {
+        // What is there now, plus ticked entries that are gone for the moment (unplugged)
+        const known = found.map(o => o.value)
+        return found.concat(Object.keys(chosen).filter(n => known.indexOf(n) < 0).map(n => ({value: n, name: n})))
+    }
+    function setPick(name, text, entry, ticked, label) {
+        const chosen = parsePick(text)
+        if (ticked) chosen[entry] = label.replace(/[\n=]/g, " ").trim()
+        else delete chosen[entry]
+        set(name, Object.keys(chosen).map(n => chosen[n] ? n + "=" + chosen[n] : n).join("\n"))
     }
     function hex(c) {
         const h = v => ("0" + Math.round(v * 255).toString(16)).slice(-2)
@@ -88,6 +110,7 @@ ColumnLayout {
                                    : row.field.kind === "int" ? intField
                                    : row.field.kind === "float" || row.field.kind === "text" ? textField
                                    : row.field.kind === "bool" ? boolField
+                                   : row.field.pick ? pickField
                                    : choiceField
 
                     Component {
@@ -125,6 +148,48 @@ ColumnLayout {
                     Component {
                         id: boolField
                         CheckBox { checked: !!row.value; onToggled: form.set(row.field.name, checked) }
+                    }
+                    Component {
+                        id: pickField
+                        ColumnLayout {
+                            id: pick
+                            readonly property var chosen: form.parsePick(row.value)
+                            readonly property var options: {
+                                edgeEditor.choicesVersion
+                                return form.pickOptions(row.field.choices || edgeEditor.choices(row.field.kind, ""), chosen)
+                            }
+                            spacing: 2
+                            Label {
+                                visible: pick.options.length === 0 || !!row.field.rename
+                                text: pick.options.length === 0 ? qsTr("Nothing found right now")
+                                                                : qsTr("None ticked: all are shown")
+                                opacity: 0.7
+                            }
+                            Repeater {
+                                model: pick.options
+                                delegate: RowLayout {
+                                    id: option
+                                    required property var modelData
+                                    readonly property bool ticked: pick.chosen[modelData.value] !== undefined
+                                    Layout.fillWidth: true
+                                    CheckBox {
+                                        Layout.fillWidth: true
+                                        text: option.modelData.name
+                                        checked: option.ticked
+                                        onToggled: form.setPick(row.field.name, row.value, option.modelData.value, checked,
+                                                                pick.chosen[option.modelData.value] || "")
+                                    }
+                                    TextField {
+                                        visible: !!row.field.rename && option.ticked
+                                        Layout.preferredWidth: 150
+                                        placeholderText: qsTr("Own name")
+                                        text: pick.chosen[option.modelData.value] || ""
+                                        onEditingFinished: if (text !== (pick.chosen[option.modelData.value] || ""))
+                                            form.setPick(row.field.name, row.value, option.modelData.value, true, text)
+                                    }
+                                }
+                            }
+                        }
                     }
                     Component {
                         id: choiceField

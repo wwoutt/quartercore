@@ -1,6 +1,7 @@
 # Drags and resizes a widget in the XENEON EDGE editor with simulated mouse events
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-12-27: the kiosk object, and --no-web-engine to try the stand-ins
 # Modified by wwoutt, 2026-12-23: a temporary energy meter (energy.py) for the kiosk
 #
 # Run by tests/test_edge.py in its own process (QML needs a QApplication);
@@ -23,6 +24,8 @@ def TEMP_ENERGY():
     """An energy meter in a temporary folder, so tests never touch the real one."""
     from quartercore.energy import EnergyMeter
     return EnergyMeter(Path(tempfile.mkdtemp()) / "energy.json")
+from quartercore import webviews
+web_views = "--no-web-engine" not in sys.argv and webviews.initialize()
 app = QApplication([])
 import fake_openlinkhub
 server, url, state = fake_openlinkhub.start()
@@ -37,9 +40,13 @@ backend = Backend(url)
 edge = Edge(backend, sensors=FakeSensors, media=FakeMedia(), energy=TEMP_ENERGY())
 editor = EdgeEditor(backend, edge)
 settings = Settings()
+from quartercore.kiosk import Kiosk
+kiosk = Kiosk(settings, edge, app)
 engine = QQmlApplicationEngine()
+webviews.prepare(engine, web_views)
 ctx = engine.rootContext()
 for name, obj in (("backend", backend), ("edge", edge), ("edgeEditor", editor), ("settings", settings),
+                  ("kiosk", kiosk),
                   ("appVersion", "test"), ("trayAvailable", False), ("languages", [])):
     ctx.setContextProperty(name, obj)
 for name in ("profiles", "lighting", "keyboard", "headset"):

@@ -77,24 +77,40 @@ class SettingsTest(unittest.TestCase):
 
 
 class TranslationTest(unittest.TestCase):
-    def test_every_text_has_a_dutch_translation(self):
-        missing = sorted(source_texts() - set(i18n.load("nl")))
-        self.assertEqual(missing, [], "add these to quartercore/i18n/nl.json")
+    LANGUAGES = [code for code in i18n.LANGUAGES if code != "en"]
+
+    def test_every_text_is_translated(self):
+        for code in self.LANGUAGES:
+            missing = sorted(source_texts() - set(i18n.load(code)))
+            self.assertEqual(missing, [], "add these to quartercore/i18n/%s.json" % code)
 
     def test_no_unused_translations(self):
-        unused = sorted(set(i18n.load("nl")) - source_texts())
-        self.assertEqual(unused, [], "remove these from quartercore/i18n/nl.json")
+        for code in self.LANGUAGES:
+            unused = sorted(set(i18n.load(code)) - source_texts())
+            self.assertEqual(unused, [], "remove these from quartercore/i18n/%s.json" % code)
 
     def test_placeholders_are_kept(self):
-        for source, text in i18n.load("nl").items():
-            self.assertEqual(sorted(re.findall(r"%\d", source)), sorted(re.findall(r"%\d", text)), source)
+        for code in self.LANGUAGES:
+            for source, text in i18n.load(code).items():
+                self.assertEqual(sorted(re.findall(r"%\d", source)), sorted(re.findall(r"%\d", text)), source)
+
+    def test_qt_finds_every_text(self):
+        for code in self.LANGUAGES:
+            translator = i18n.JsonTranslator()
+            translator.set_language(code)
+            for source, text in i18n.load(code).items():
+                self.assertEqual(translator.translate("Any", source), text)
+
+    def test_translating_never_runs_python(self):
+        # Qt's QML loader translates from its own thread; Python there froze the window
+        self.assertNotIn("translate", vars(i18n.JsonTranslator))
 
     def test_translator(self):
         translator = i18n.JsonTranslator()
         translator.set_language("nl")
         self.assertEqual(translator.translate("Main", "Settings"), "Instellingen")
-        # Not translated: a null string, so Qt keeps the English text
-        self.assertIsNone(translator.translate("Main", "Unknown text"))
+        # Not translated: empty here; Qt keeps the English text (test_untranslated_text_stays_english)
+        self.assertFalse(translator.translate("Main", "Unknown text"))
         translator.set_language("en")
         self.assertTrue(translator.isEmpty())
 

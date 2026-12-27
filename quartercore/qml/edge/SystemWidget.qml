@@ -8,6 +8,9 @@ import QtQuick.Layouts
 
 EdgeCard {
     id: card
+    // The lines ticked in the settings, all of them when none is
+    readonly property var rows: String(settings.rows || "").split("\n").filter(r => r)
+    function shows(key) { return rows.length === 0 || rows.indexOf(key) >= 0 }
     title: settings.headerText || ""
 
     GridLayout {
@@ -18,10 +21,10 @@ EdgeCard {
         rowSpacing: 2
         Repeater {
             model: [
-                [qsTr("Computer"), info.host], [qsTr("System"), info.os], [qsTr("Kernel"), info.kernel],
-                [qsTr("Processor"), info.cpu], [qsTr("Running for"), info.uptime],
-                [qsTr("Load (1, 5, 15 min)"), info.load], [qsTr("Processes"), info.processes]
-            ]
+                [qsTr("Computer"), info.host, "host"], [qsTr("System"), info.os, "os"], [qsTr("Kernel"), info.kernel, "kernel"],
+                [qsTr("Processor"), info.cpu, "cpu"], [qsTr("Running for"), info.uptime, "uptime"],
+                [qsTr("Load (1, 5, 15 min)"), info.load, "load"], [qsTr("Processes"), info.processes, "processes"]
+            ].filter(r => card.shows(r[2]))
             delegate: Item {
                 Layout.columnSpan: 2
                 Layout.fillWidth: true

@@ -309,6 +309,9 @@ def parcels_of(entity, state):
     return [{"name": name_of(entity, state), "status": text[:120], "when": ""}]
 
 
+DELIVERED = re.compile(r"deliver|bezorgd|afgeleverd|zugestellt|geliefert|livr[ée]", re.I)
+
+
 def parcels_view(settings, states, configured):
     if not configured:
         return {"available": False, "reason": "noHomeAssistant"}
@@ -320,5 +323,7 @@ def parcels_view(settings, states, configured):
     out = []
     for e in chosen:
         out += parcels_of(e, states.get(e))
+    if settings.get("hideDelivered"):
+        out = [p for p in out if not DELIVERED.search(str(p.get("status") or ""))]
     count = sum(p.get("count", 1) for p in out)
     return {"available": True, "parcels": out[:12], "count": count}

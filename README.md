@@ -68,11 +68,17 @@ not audited by an independent developer.
     steps, loop or repeat a macro, and **record** key presses in the window (with
     the pauses between them). Keys the desktop takes itself, like Alt + Tab, can't
     be recorded.
-  - **Headset** (tested on the HS80 MAX WIRELESS): battery level, device profiles
+  - **Headset** (all headsets of OpenLinkHub since 0.39: HS55, HS80, VIRTUOSO, VOID;
+    only the HS80 MAX WIRELESS is tested on a real one): battery level, device profiles
     (switch, save as, delete), RGB effect, brightness and zone colours, the
     10-band equalizer (-12 to +12 dB, flat), sidetone on/off and level, mic LED,
-    sleep timer, and the assignment of its buttons. Like the web interface, the
+    sleep timer, noise cancelling and wheels (VIRTUOSO MAX), and the assignment of its
+    buttons, each where the headset has it. Like the web interface, the
     settings only show while the headset is switched on.
+  - **Mouse** (all mice of OpenLinkHub since 0.39, not tested on real ones): DPI stages
+    and colours, effect, brightness, zone colours, polling rate, sleep timer, lift
+    height, sensor switches, tilt gestures, device profiles and button assignments,
+    each where the mouse has it.
   - **XENEON EDGE kiosk** (native, off by default): a fullscreen window on the
     2560 × 720 output with all 16 OpenLinkHub widgets made in QML: date and time,
     weather (Open-Meteo, for the city set in OpenLinkHub), media player with
@@ -169,6 +175,10 @@ not audited by an independent developer.
     by car, **departures** of buses, trams and trains, and a **photo slideshow**.
   - **Of the day and web pages** (0.38): a **quote or word of the day** and a
     **web page** widget for any dashboard.
+  - **More settings** (0.39): every widget can hide its title and get a see-through
+    background; pick which audio outputs, microphones, programs, drives and lines a
+    widget shows, own warning levels for the gauges, 12/24-hour clocks, week numbers,
+    the media player to follow, several news feeds, and filters for departures.
   - **Own widgets and a widget store**: anyone can make a kiosk widget in HTML
     (`widget.json` + `widget.html`, with data from the internet or a Linux script,
     settings such as a token, and actions), or get one from the **widget store**:
@@ -177,6 +187,12 @@ not audited by an independent developer.
     in a sandboxed web view without network access. Same format as the custom
     widgets of the fork wwoutt/OpenLinkHub, which are taken over once. How to
     make one, with an AI prompt: [docs/WIDGETS.md](docs/WIDGETS.md).
+  - **Kiosk on any screen** (0.40): another screen than the XENEON EDGE or a normal
+    window, several pages (swipe, or by themselves during a Steam game or at a fixed
+    time), the same widget more than once, darker at night, backups of the layout, and
+    export to share it without anything personal.
+  - **Warnings on the desktop** (0.40, off by default): hot CPU or GPU, full disk,
+    almost empty battery.
   - **XENEON EDGE layout editor** (native): the kiosk as a live preview; drag
     widgets to move them and the corner to resize them on the 24 × 12 grid,
     show, hide, add and remove widgets, and change their settings (colours,
@@ -190,17 +206,17 @@ not audited by an independent developer.
   - **Tray icon**: CPU and GPU temperature in the tooltip and menu, a speed profile
     for all fans and pump of a hub in two clicks, quick links to the XENEON EDGE
     layout and the web interface. Closing the window keeps Quartercore in the tray.
-  - **Settings**: OpenLinkHub address, language (English, Dutch or the system
+  - **Settings**: OpenLinkHub address, language (English, Dutch, German, French or the system
     language), start at login (optionally only in the tray), close to tray.
   - Starting Quartercore again shows the open window instead of a second copy.
   - Devices without a page yet open in the OpenLinkHub web interface.
 
 ## What it is not
-- **Not a replacement for OpenLinkHub (yet).** OpenLinkHub must be installed and
-  running; this program only controls it. Moving the device control into
+- **Not a replacement for OpenLinkHub (yet).** For Corsair devices OpenLinkHub must be
+  installed and running; the kiosk, the overview and the warnings work without it. Moving the device control into
   Quartercore, one device at a time, is planned in [ROADMAP.md](ROADMAP.md) (part 2).
-- **Not complete.** Most device types (other keyboards than the K100, mice, other
-  headsets than the HS80 MAX WIRELESS, USB-dongle power supplies, LCDs, per-LED
+- **Not complete.** Most device types (controllers, other coolers and
+  hubs than the iCUE LINK System Hub, memory, USB-dongle power supplies, LCDs, per-LED
   colours) still use the web interface. Temperature profiles
   with probes, external sensors or multiple GPUs, and the step table used when
   `graphProfiles` is off, are only in the web interface for now.
@@ -208,8 +224,9 @@ not audited by an independent developer.
 - **Not iCUE**, and not for Windows or macOS.
 
 ## Requirements
-- [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) running on
-  `http://127.0.0.1:27003` (or pass `--url`)
+- For Corsair devices: [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub)
+  running on `http://127.0.0.1:27003` (or pass `--url`). Without it you still have the
+  kiosk with its widgets, the overview and the warnings.
 - Python 3 with PySide6 6.5 or newer (Qt 6). Fedora: `sudo dnf install
   python3-pyside6`. Bazzite and other Fedora Atomic systems: `sudo rpm-ostree
   install python3-pyside6`, then reboot (Bazzite 45 no longer ships it in the
@@ -219,7 +236,7 @@ not audited by an independent developer.
   Fusion style.
 
 ## Install
-1. Install the [requirements](#requirements) (OpenLinkHub and PySide6).
+1. Install the [requirements](#requirements).
 2. Download the newest release from the
    [releases page](https://github.com/wwoutt/quartercore/releases) (under
    *Assets*: *Source code (zip)*), or clone the repository.
@@ -228,8 +245,10 @@ not audited by an independent developer.
 ./install.sh            # installs for your user, adds "Quartercore" to the menu
 ./install.sh --remove   # uninstalls
 ```
-No root is needed. `install.sh` tells you what is missing. To update, download
+No root is needed. `install.sh` tells you what is missing. To update, press
+the update button that appears when there is a newer version (since 0.39), or download
 the new release and run `./install.sh` again; your settings and layout stay.
+Quartercore looks for updates on GitHub every six hours; Settings has a switch for it.
 Or run it from the source folder: `python3 -m quartercore [--url http://host:port]`.
 What changed per version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -251,7 +270,8 @@ it drives:
   own curve.
 - **The XENEON EDGE screen**: brightness, contrast, backlight and colour tones.
   On stop it gets the values OpenLinkHub sets when it stops.
-- **The HS80 MAX WIRELESS headset** (through its USB dongle): battery, device
+- **The HS80 MAX WIRELESS headset** (through its USB dongle; the HS80 MAX V2, product id
+  10778, has the same protocol but is not tested on a real one): battery, device
   profiles, the RGB effects (zone colours, static, off and the animated effects,
   ported from OpenLinkHub), brightness, mic LED, sidetone, sleep timer and the
   button (media keys, keys, mouse buttons, macros and profile switch). On stop
@@ -349,7 +369,7 @@ iCUE LINK System Hub (12 RX RGB fans and a TITAN 360 AIO), an HX1500i power supp
 a K100 keyboard, an HS80 MAX WIRELESS headset and a XENEON EDGE.
 
 ## Development
-- `python3 -m unittest discover -s tests`: tests against a fake OpenLinkHub
+- `tools/run-tests.sh`: tests against a fake OpenLinkHub, also run on GitHub
   (they never touch real hardware)
 - `python3 tests/fake_openlinkhub.py`: the fake on port 27099, to try Quartercore
   without changing your real profiles: `python3 -m quartercore --url http://127.0.0.1:27099`
@@ -357,7 +377,7 @@ a K100 keyboard, an HS80 MAX WIRELESS headset and a XENEON EDGE.
   window offscreen against the running OpenLinkHub or the fake
 - `tools/tray-check.sh`: checks the tray icon and the single instance in your desktop session
 - Translations: `quartercore/i18n/<language>.json` maps the English texts to the
-  translation; the tests fail when a text has no Dutch translation
+  translation; the tests fail when a text has no translation in one of the languages
 
 ## License
 [GPL-3.0](LICENSE) or later, like OpenLinkHub.

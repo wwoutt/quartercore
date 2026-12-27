@@ -5,8 +5,10 @@
 # Settings live in ~/.config/Quartercore/Quartercore.conf (QSettings).
 # Autostart is a desktop entry in ~/.config/autostart, the XDG standard that
 # KDE Plasma, GNOME and others read at login.
+# Modified by wwoutt, 2026-12-27: kiosk screen, night mode and desktop warnings
 
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -15,6 +17,7 @@ from PySide6.QtCore import Property, QObject, QSettings, Signal
 
 from .api import DEFAULT_URL
 
+TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 AUTOSTART_NAME = "quartercore.desktop"
 
 
@@ -54,6 +57,17 @@ class Settings(QObject):
         self.store.setValue(key, value)
         self.store.sync()
         self.changed.emit()
+
+    def _number(self, key, default, low, high):
+        """A number of the settings file; someone may have typed something else there."""
+        try:
+            return max(low, min(high, self._get(key, default, int)))
+        except (TypeError, ValueError):
+            return default
+
+    def _time(self, key, default):
+        value = self._get(key, default)
+        return value if TIME.match(value) else default
 
     @Property(str, notify=changed)
     def haUrl(self):
@@ -121,6 +135,111 @@ class Settings(QObject):
     @edgeKiosk.setter
     def edgeKiosk(self, value):
         self._set("edgeKiosk", bool(value))
+
+    # --- the kiosk (kiosk.py) ---
+
+    @Property(str, notify=changed)
+    def kioskScreen(self):
+        """"" for the XENEON EDGE, "window", or the name of a screen such as DP-1."""
+        return self._get("kiosk/screen", "")
+
+    @kioskScreen.setter
+    def kioskScreen(self, value):
+        self._set("kiosk/screen", str(value))
+
+    @Property(int, notify=changed)
+    def kioskZoom(self):
+        return self._number("kiosk/zoom", 100, 50, 300)
+
+    @kioskZoom.setter
+    def kioskZoom(self, value):
+        self._set("kiosk/zoom", max(50, min(300, int(value))))
+
+    @Property(bool, notify=changed)
+    def nightMode(self):
+        return self._get("kiosk/night", False, bool)
+
+    @nightMode.setter
+    def nightMode(self, value):
+        self._set("kiosk/night", bool(value))
+
+    @Property(str, notify=changed)
+    def nightFrom(self):
+        return self._time("kiosk/nightFrom", "23:00")
+
+    @nightFrom.setter
+    def nightFrom(self, value):
+        if TIME.match(str(value)):
+            self._set("kiosk/nightFrom", str(value))
+
+    @Property(str, notify=changed)
+    def nightTo(self):
+        return self._time("kiosk/nightTo", "07:00")
+
+    @nightTo.setter
+    def nightTo(self, value):
+        if TIME.match(str(value)):
+            self._set("kiosk/nightTo", str(value))
+
+    @Property(int, notify=changed)
+    def nightBrightness(self):
+        """In percent; 0 is black."""
+        return self._number("kiosk/nightBrightness", 20, 0, 90)
+
+    @nightBrightness.setter
+    def nightBrightness(self, value):
+        self._set("kiosk/nightBrightness", max(0, min(90, int(value))))
+
+    # --- warnings on the desktop (alerts.py); 0 turns one off ---
+
+    @Property(bool, notify=changed)
+    def alerts(self):
+        return self._get("alerts/on", False, bool)
+
+    @alerts.setter
+    def alerts(self, value):
+        self._set("alerts/on", bool(value))
+
+    @Property(int, notify=changed)
+    def alertCpu(self):
+        return self._number("alerts/cpu", 90, 0, 120)
+
+    @alertCpu.setter
+    def alertCpu(self, value):
+        self._set("alerts/cpu", int(value))
+
+    @Property(int, notify=changed)
+    def alertGpu(self):
+        return self._number("alerts/gpu", 85, 0, 120)
+
+    @alertGpu.setter
+    def alertGpu(self, value):
+        self._set("alerts/gpu", int(value))
+
+    @Property(int, notify=changed)
+    def alertDisk(self):
+        return self._number("alerts/disk", 95, 0, 100)
+
+    @alertDisk.setter
+    def alertDisk(self, value):
+        self._set("alerts/disk", int(value))
+
+    @Property(int, notify=changed)
+    def alertBattery(self):
+        return self._number("alerts/battery", 15, 0, 100)
+
+    @alertBattery.setter
+    def alertBattery(self, value):
+        self._set("alerts/battery", int(value))
+
+    @Property(bool, notify=changed)
+    def checkUpdates(self):
+        """Looks on GitHub for new versions of Quartercore and the store widgets."""
+        return self._get("checkUpdates", True, bool)
+
+    @checkUpdates.setter
+    def checkUpdates(self, value):
+        self._set("checkUpdates", bool(value))
 
     @Property(bool, notify=changed)
     def autostart(self):

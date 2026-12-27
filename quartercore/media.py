@@ -9,6 +9,7 @@
 # keyboard; Quartercore calls the MPRIS methods of that player instead, and
 # sets the volume with wpctl (PipeWire). Upstream's "play" button sends
 # "previous"; here it toggles play/pause.
+# Modified by wwoutt, 2026-12-27: a chosen player (setting of the widget) goes first
 
 import json
 
@@ -61,8 +62,18 @@ def now_playing(properties):
     }
 
 
-def choose(players):
-    """The first playing player, like getCurrentlyPlaying; (None, None) when nothing plays."""
+def short_name(bus_name):
+    """org.mpris.MediaPlayer2.firefox.instance_1_42 -> firefox."""
+    return bus_name[len(MPRIS_PREFIX):].split(".")[0] if bus_name.startswith(MPRIS_PREFIX) else bus_name
+
+
+def choose(players, preferred=""):
+    """The chosen player when it runs (playing or not), else the first playing player like
+    getCurrentlyPlaying; (None, None) when nothing plays."""
+    if preferred:
+        for name in sorted(players):
+            if short_name(name).lower() == preferred.lower() and players[name]:
+                return name, players[name]
     for name in sorted(players):
         info = players[name]
         if info and info["playing"]:
@@ -79,6 +90,7 @@ class Media(QObject):
         self.bus = bus or QDBusConnection.sessionBus()
         self.program = program
         self.player = ""
+        self.preferred = ""     # short name of the player to show first, e.g. "spotify"
         self.playing = None
         self._pending = {}
         self._results = {}
@@ -114,7 +126,7 @@ class Media(QObject):
         self._results[name] = now_playing(properties) if properties else None
         if self._pending:
             return
-        player, info = choose(self._results)
+        player, info = choose(self._results, self.preferred)
         self.player = player or (self.player if self.player in self._results else "")
         self.playing = info
         self.updated.emit()

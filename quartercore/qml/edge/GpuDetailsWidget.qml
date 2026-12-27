@@ -8,6 +8,9 @@ import QtQuick.Layouts
 
 EdgeCard {
     id: card
+    // The lines ticked in the settings, all of them when none is
+    readonly property var rows: String(settings.rows || "").split("\n").filter(r => r)
+    function shows(key) { return rows.length === 0 || rows.indexOf(key) >= 0 }
     title: settings.headerText || ""
 
     component Bar: Rectangle {
@@ -37,11 +40,13 @@ EdgeCard {
         spacing: 6
         Label { text: info.name || ""; color: card.textColor; font.pixelSize: card.unit * 1.2; elide: Text.ElideRight; Layout.fillWidth: true }
         RowLayout {
+            visible: card.shows("load")
             Label { text: qsTr("Load"); color: card.subTextColor; font.pixelSize: card.unit; Layout.preferredWidth: card.unit * 6 }
             Bar { fraction: (info.load || 0) / 100 }
             Label { text: info.loadText || "–"; color: card.textColor; font.pixelSize: card.unit; Layout.preferredWidth: card.unit * 4 }
         }
         RowLayout {
+            visible: card.shows("memory")
             Label { text: qsTr("Memory"); color: card.subTextColor; font.pixelSize: card.unit; Layout.preferredWidth: card.unit * 6 }
             Bar { fraction: info.memoryFraction || 0 }
             Label { text: info.memory || "–"; color: card.textColor; font.pixelSize: card.unit; Layout.preferredWidth: card.unit * 9 }
@@ -50,11 +55,11 @@ EdgeCard {
             Layout.fillWidth: true
             columns: 3
             rowSpacing: 4
-            Pair { label: qsTr("Temperature"); value: info.temperature || "–" }
-            Pair { label: qsTr("Power"); value: info.power || "–" }
-            Pair { label: qsTr("Fan"); value: info.fan || "–" }
-            Pair { label: qsTr("Clock"); value: info.clock || "–" }
-            Pair { label: qsTr("Memory clock"); value: info.memoryClock || "–" }
+            Pair { visible: card.shows("temperature"); label: qsTr("Temperature"); value: info.temperature || "–" }
+            Pair { visible: card.shows("power"); label: qsTr("Power"); value: info.power || "–" }
+            Pair { visible: card.shows("fan"); label: qsTr("Fan"); value: info.fan || "–" }
+            Pair { visible: card.shows("clock"); label: qsTr("Clock"); value: info.clock || "–" }
+            Pair { visible: card.shows("memoryClock"); label: qsTr("Memory clock"); value: info.memoryClock || "–" }
         }
         Item { Layout.fillHeight: true }
     }

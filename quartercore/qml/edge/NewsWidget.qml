@@ -55,7 +55,8 @@ EdgeCard {
                 }
                 Label {
                     visible: text !== ""
-                    text: card.ago(modelData.time)
+                    textFormat: Text.PlainText
+                    text: [modelData.source || "", card.ago(modelData.time)].filter(t => t).join(" · ")
                     color: card.accent
                     font.pixelSize: card.unit * 0.6
                 }

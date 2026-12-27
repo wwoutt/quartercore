@@ -1,6 +1,7 @@
 // Overview: system values and the connected devices
 // Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 // License: GPL-3.0 or later
+// Modified by wwoutt, 2026-12-27: also without OpenLinkHub, with values Quartercore reads itself
 
 import QtQuick
 import QtQuick.Controls
@@ -25,6 +26,24 @@ Flickable {
             font.pixelSize: 26
             Layout.leftMargin: 24
             Layout.topMargin: 20
+        }
+
+        // The rest of Quartercore works without it
+        Frame {
+            visible: !backend.connected
+            Layout.fillWidth: true
+            Layout.leftMargin: 24
+            Layout.rightMargin: 24
+            ColumnLayout {
+                anchors.fill: parent
+                Label { text: qsTr("OpenLinkHub isn't running at %1").arg(backend.serverUrl); font.bold: true }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    opacity: 0.7
+                    text: qsTr("You only need it for Corsair devices. These values, the kiosk and its other widgets work without it. Quartercore connects by itself when it starts.")
+                }
+            }
         }
 
         GridLayout {
@@ -52,6 +71,7 @@ Flickable {
         }
 
         Label {
+            visible: backend.connected
             text: qsTr("Devices")
             font.pixelSize: 18
             Layout.leftMargin: 24
@@ -59,7 +79,7 @@ Flickable {
         }
 
         Repeater {
-            model: backend.devices
+            model: backend.connected ? backend.devices : []
             ItemDelegate {
                 Layout.fillWidth: true
                 Layout.leftMargin: 16

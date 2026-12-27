@@ -2,6 +2,7 @@
 // Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 // License: GPL-3.0 or later
 // Modified by wwoutt, 2026-11-12: also other devices (Razer, Bluetooth, ...), a charging sign and a message
+// Modified by wwoutt, 2026-12-27: own red level
 
 import QtQuick
 import QtQuick.Controls
@@ -39,7 +40,7 @@ EdgeCard {
                     width: parent.width; height: 6; radius: 3; color: "#232b36"
                     Rectangle {
                         width: parent.width * modelData.level / 100; height: parent.height; radius: 3
-                        color: modelData.level <= 20 ? "#f87171" : card.accent
+                        color: (modelData.low ?? modelData.level <= 20) ? "#f87171" : card.accent
                     }
                 }
             }

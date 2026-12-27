@@ -127,12 +127,17 @@ class SteamFriends:
         return {"friends": found}
 
 
-def friends_view(found):
+def friends_view(found, show="all"):
+    """show: all friends, "online" ones or the ones "playing" a game."""
     if found is None:
         return {"available": False, "reason": "loading"}
     if found.get("error"):
         return {"available": False, "reason": found["error"]}
     friends = sorted(found["friends"], key=lambda f: (not f["game"], f["state"] != "online", f["name"].lower()))
+    if show == "online":
+        friends = [f for f in friends if f["game"] or f["state"] != "offline"]
+    elif show == "playing":
+        friends = [f for f in friends if f["game"]]
     return {"available": True, "friends": friends, "playing": sum(1 for f in friends if f["game"])}
 
 

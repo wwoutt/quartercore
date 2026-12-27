@@ -46,6 +46,7 @@
 #   news, prices, rain
 # Modified by wwoutt, 2026-12-24: widgets 109-113 (aroundwidgets.py): air and pollen, sun and moon, travel
 #   time, departures, photos
+# Modified by wwoutt, 2026-12-27: pages, any grid, more than one network, services and weather widget
 # Modified by wwoutt, 2026-12-24: widgets 114-115 (dailywidgets.py): quote or word of the day, web page
 #
 # Native QML version of the OpenLinkHub kiosk page (web/xeneon.html and
@@ -106,24 +107,26 @@ def N_(text):
 # Upstream database/xeneon/xeneon.json: the 16 widgets with their default settings
 WIDGET_DEFAULTS = {
     1: {"name": "Date / Time", "template": "xeneon-clock", "textColor": "#e6e6e6", "fontSize": 80,
-        "subTextColor": "#a1a1a1", "subFontSize": 50, "left": 0, "top": 0, "subLeft": 0, "subTop": 0},
+        "subTextColor": "#a1a1a1", "subFontSize": 50, "left": 0, "top": 0, "subLeft": 0, "subTop": 0,
+        "hourFormat": "", "showSeconds": False, "dateFormat": ""},
     2: {"name": "Weather", "template": "xeneon-weather", "city": "New York", "country": "United States",
         "latitude": 40.7128, "longitude": -74.006, "refreshInterval": 10, "unit": "°C"},
-    3: {"name": "Media Player", "template": "xeneon-media-player", "dataColor": "#38bdf8"},
-    4: {"name": "Battery Status", "template": "xeneon-battery-status", "dataColor": "#38bdf8"},
-    5: {"name": "Calendar", "template": "xeneon-calendar", "dataColor": "#38bdf8", "weekStart": 0},
+    3: {"name": "Media Player", "template": "xeneon-media-player", "dataColor": "#38bdf8", "player": ""},
+    4: {"name": "Battery Status", "template": "xeneon-battery-status", "dataColor": "#38bdf8", "lowAt": 20},
+    5: {"name": "Calendar", "template": "xeneon-calendar", "dataColor": "#38bdf8", "weekStart": 0,
+        "weekNumbers": False},
     6: {"name": "CPU Temp", "template": "xeneon-cpu-temp", "dataColor": "#FFC107", "max": 95,
-        "headerText": "CPU Temperature", "unit": "°C", "textColor": "#a1a1a1"},
+        "headerText": "CPU Temperature", "unit": "°C", "textColor": "#a1a1a1", "warnAt": 0, "alarmAt": 0},
     7: {"name": "CPU Load", "template": "xeneon-cpu-load", "dataColor": "#38bdf8", "max": 100,
-        "headerText": "CPU Usage", "unit": "%", "textColor": "#a1a1a1"},
+        "headerText": "CPU Usage", "unit": "%", "textColor": "#a1a1a1", "warnAt": 0, "alarmAt": 0},
     8: {"name": "GPU Temp", "template": "xeneon-gpu-temp", "dataColor": "#FFC107", "max": 85,
-        "headerText": "GPU Temperature", "unit": "°C", "textColor": "#a1a1a1"},
+        "headerText": "GPU Temperature", "unit": "°C", "textColor": "#a1a1a1", "warnAt": 0, "alarmAt": 0},
     9: {"name": "GPU Load", "template": "xeneon-gpu-load", "dataColor": "#38bdf8", "max": 100,
-        "headerText": "GPU Usage", "unit": "%", "textColor": "#a1a1a1"},
+        "headerText": "GPU Usage", "unit": "%", "textColor": "#a1a1a1", "warnAt": 0, "alarmAt": 0},
     10: {"name": "Device Temperature", "template": "xeneon-device-temp", "dataColor": "#FFC107", "max": 100,
-         "headerText": "Device Temperature", "unit": "°C", "textColor": "#a1a1a1"},
+         "headerText": "Device Temperature", "unit": "°C", "textColor": "#a1a1a1", "warnAt": 0, "alarmAt": 0},
     11: {"name": "Device RPM", "template": "xeneon-device-rpm", "dataColor": "#38bdf8", "max": 3000,
-         "headerText": "Device RPM", "unit": "RPM", "textColor": "#a1a1a1"},
+         "headerText": "Device RPM", "unit": "RPM", "textColor": "#a1a1a1", "warnAt": 0, "alarmAt": 0},
     12: {"name": "Temperature History", "template": "xeneon-temperature-history", "source": "cpu",
          "historyMinutes": 5, "max": 100, "unit": "°C", "headerText": "Temperature History",
          "dataColor": "#38bdf8", "textColor": "#e6e6e6", "subTextColor": "#a1a1a1", "fontSize": 48,
@@ -134,10 +137,10 @@ WIDGET_DEFAULTS = {
     14: {"name": "Profile Shortcuts", "template": "xeneon-profile-shortcuts", "headerText": "Profile Shortcuts",
          "dataColor": "#38bdf8", "textColor": "#e6e6e6", "subTextColor": "#a1a1a1", "fontSize": 20,
          "subFontSize": 15},
-    15: {"name": "Memory Usage", "template": "xeneon-memory", "headerText": "Memory Usage",
+    15: {"name": "Memory Usage", "template": "xeneon-memory", "fullAt": 90, "headerText": "Memory Usage",
          "dataColor": "#38bdf8", "textColor": "#e6e6e6", "subTextColor": "#a1a1a1", "fontSize": 36,
          "subFontSize": 15, "showSwap": True},
-    16: {"name": "Storage Overview", "template": "xeneon-storage", "headerText": "Storage Overview",
+    16: {"name": "Storage Overview", "template": "xeneon-storage", "fullAt": 90, "headerText": "Storage Overview",
          "dataColor": "#38bdf8", "textColor": "#e6e6e6", "subTextColor": "#a1a1a1", "fontSize": 36,
          "subFontSize": 15, "storageSensor": "*", "unit": "°C"},
     # Quartercore's own widgets (not in OpenLinkHub)
@@ -206,7 +209,7 @@ WIDGET_DEFAULTS = {
     54: {"name": "Steam Launcher", "template": "xeneon-steam-launcher", "headerText": "Play", "dataColor": "#38bdf8",
          "count": 6},
     55: {"name": "Steam Friends", "template": "xeneon-steam-friends", "headerText": "Friends", "dataColor": "#4ade80",
-         "apiKey": "", "steamId": ""},
+         "apiKey": "", "steamId": "", "show": "all"},
     56: {"name": "Power Profile", "template": "xeneon-power-profile", "headerText": "Power profile",
          "dataColor": "#FFC107"},
     57: {"name": "Game Mode", "template": "xeneon-game-mode", "headerText": "Game mode", "dataColor": "#a78bfa",
@@ -224,7 +227,7 @@ WIDGET_DEFAULTS = {
     63: {"name": "Release Countdown", "template": "xeneon-release", "headerText": "Release",
          "dataColor": "#fb923c", "appId": "", "gameName": "", "releaseDate": ""},
     64: {"name": "Wishlist Deals", "template": "xeneon-wishlist", "headerText": "Wishlist deals",
-         "dataColor": "#4ade80", "minDiscount": 1, "steamId": ""},
+         "dataColor": "#4ade80", "minDiscount": 1, "steamId": "", "maxPrice": 0},
     65: {"name": "Controllers", "template": "xeneon-controllers", "headerText": "Controllers",
          "dataColor": "#38bdf8"},
     66: {"name": "Tasks", "template": "xeneon-tasks", "headerText": "Tasks", "dataColor": "#a3e635",
@@ -241,7 +244,8 @@ WIDGET_DEFAULTS = {
     72: {"name": "Unread Mail", "template": "xeneon-mail", "headerText": "Mail", "dataColor": "#f472b6",
          "imapHost": "", "imapPort": 993, "imapUser": "", "imapPassword": "", "folder": "INBOX"},
     73: {"name": "World Clocks", "template": "xeneon-world-clocks", "headerText": "World clocks",
-         "dataColor": "#38bdf8", "zones": "Europe/London, America/New_York, Asia/Tokyo", "showSeconds": False},
+         "dataColor": "#38bdf8", "zones": "Europe/London, America/New_York, Asia/Tokyo", "showSeconds": False,
+         "hourFormat": ""},
     74: {"name": "Date and Week", "template": "xeneon-date-week", "headerText": "Date", "dataColor": "#38bdf8"},
     75: {"name": "Countdown", "template": "xeneon-countdown", "headerText": "Countdown", "dataColor": "#f472b6",
          "title": "", "date": "", "time": "", "yearly": False},
@@ -249,9 +253,9 @@ WIDGET_DEFAULTS = {
          "icsUrl": "", "calendarEntity": "", "firstHour": 8, "lastHour": 20},
     77: {"name": "Shortcut Buttons", "template": "xeneon-shortcuts", "headerText": "Shortcuts",
          "dataColor": "#a78bfa", "buttons": "Screenshot=kde:org_kde_spectacle_desktop/RectangularRegionScreenShot"
-                                            " | Overview=kde:kwin/Overview | Files=run:dolphin"},
+                                            " | Overview=kde:kwin/Overview | Files=run:dolphin", "columns": 0},
     78: {"name": "App Launcher", "template": "xeneon-launcher", "headerText": "Apps", "dataColor": "#38bdf8",
-         "apps": "org.kde.konsole, org.kde.dolphin, firefox, steam"},
+         "apps": "org.kde.konsole, org.kde.dolphin, firefox, steam", "columns": 0},
     79: {"name": "Window Switcher", "template": "xeneon-windows", "headerText": "Windows", "dataColor": "#38bdf8",
          "count": 8},
     80: {"name": "Virtual Desktops", "template": "xeneon-desktops", "headerText": "Desktops",
@@ -260,7 +264,7 @@ WIDGET_DEFAULTS = {
          "showInputs": False},
     82: {"name": "Program Volume", "template": "xeneon-app-volumes", "headerText": "Programs",
          "dataColor": "#fbbf24"},
-    83: {"name": "Audio Output", "template": "xeneon-audio-output", "headerText": "Output", "dataColor": "#f472b6"},
+    83: {"name": "Audio Output", "template": "xeneon-audio-output", "headerText": "Output", "dataColor": "#f472b6", "columns": 0},
     84: {"name": "Music Spectrum", "template": "xeneon-spectrum", "headerText": "Spectrum", "dataColor": "#22d3ee",
          "bars": 32},
     85: {"name": "Lyrics", "template": "xeneon-lyrics", "headerText": "Lyrics", "dataColor": "#f472b6"},
@@ -313,7 +317,7 @@ WIDGET_DEFAULTS = {
     109: {"name": "Air and Pollen", "template": "xeneon-air", "headerText": "Air", "dataColor": "#4ade80",
           "sameAsWeather": True, "latitude": 40.7128, "longitude": -74.006},
     110: {"name": "Sun and Moon", "template": "xeneon-sun-moon", "headerText": "Sun and moon", "dataColor": "#fbbf24",
-          "sameAsWeather": True, "latitude": 40.7128, "longitude": -74.006},
+          "sameAsWeather": True, "latitude": 40.7128, "longitude": -74.006, "show": "both"},
     111: {"name": "Travel Time", "template": "xeneon-travel", "headerText": "Travel time", "dataColor": "#38bdf8",
           "routes": "", "travelEntities": "", "usualMinutes": 0, "refreshMinutes": 10},
     112: {"name": "Departures", "template": "xeneon-departures", "headerText": "Departures", "dataColor": "#f59e0b",
@@ -398,7 +402,8 @@ def find_edge_screen(screens):
 
 # OpenLinkHub checks these four for every widget, also where its defaults leave them out
 BASE_SETTINGS = {"textColor": "#e6e6e6", "subTextColor": "#a1a1a1", "fontSize": 36, "subFontSize": 15,
-                 "dataColor": "#38bdf8"}
+                 "dataColor": "#38bdf8", "hideTitle": False, "titleAlign": "", "cardColor": "#11151b",
+                 "cardOpacity": 100, "cardBorder": True}
 
 
 def widget_settings(widget_id, saved=None):
@@ -546,9 +551,13 @@ def gpu_details_view(temperature, load, details, settings):
             "fan": amount(d.get("fan"), "%")}
 
 
-def processes_view(rows):
+def processes_view(rows, settings=None):
+    """settings: "hide" (program names, separated by commas) and "count"."""
     if rows is None:
         return {"available": False, "rows": []}
+    settings = settings or {}
+    hidden = desktop.name_set(settings.get("hide"))
+    rows = [r for r in rows if r["name"].lower() not in hidden][:int(settings.get("count") or len(rows) or 1)]
     return {"available": True, "rows": [
         {"name": r["name"], "cpu": "%.1f %%" % r["cpu"] if r.get("cpu") is not None else "…",
          "memory": format_bytes(r["memory"])} for r in rows]}
@@ -607,11 +616,12 @@ def cooling_rows(devices, settings):
     return rows
 
 
-def memory_view(data):
+def memory_view(data, full_at=0):
     if not data or (data.get("Total") or 0) <= 0:
         return {"available": False}
+    percent = float(data.get("UsedPercent") or 0)
     return {
-        "available": True, "percent": float(data.get("UsedPercent") or 0),
+        "available": True, "percent": percent, "full": bool(full_at) and percent >= full_at,
         "used": format_bytes(data.get("Used")), "total": format_bytes(data.get("Total")),
         "free": format_bytes(data.get("Available")),
         "swapTotal": int(data.get("SwapTotal") or 0), "swapPercent": float(data.get("SwapPercent") or 0),
@@ -621,12 +631,21 @@ def memory_view(data):
 
 def storage_rows(data, settings):
     mount = settings.get("mountPoint") or ""
+    picked = desktop.parse_pick(settings.get("mounts"))
+    try:
+        full_at = float(settings.get("fullAt") or 0)
+    except (TypeError, ValueError):
+        full_at = 0
     rows = []
     for fs in data or []:
-        if mount and fs.get("MountPoint") != mount:
+        if picked and fs.get("MountPoint") not in picked:
             continue
+        if mount and not picked and fs.get("MountPoint") != mount:
+            continue
+        percent = float(fs.get("UsedPercent") or 0)
         rows.append({
-            "mountPoint": fs.get("MountPoint") or "", "device": "%s · %s" % (fs.get("Device"), fs.get("Filesystem")),
+            "full": full_at > 0 and percent >= full_at,
+            "mountPoint": picked.get(fs.get("MountPoint")) or fs.get("MountPoint") or "", "device": "%s · %s" % (fs.get("Device"), fs.get("Filesystem")),
             "hasData": bool(fs.get("AvailableData")), "percent": float(fs.get("UsedPercent") or 0),
             "used": format_bytes(fs.get("Used")), "total": format_bytes(fs.get("Total")),
             "free": format_bytes(fs.get("Available")),
@@ -852,13 +871,18 @@ def steady(shown, value, step=GPU_LOAD_STEP):
 def battery_rows(systray, settings, others=None):
     """OpenLinkHub's batteries, then the ones Quartercore reads itself (batteries.py)."""
     wanted = settings.get("batteryDevice") or ""
+    picked = desktop.parse_pick(settings.get("batteries"))
+    low_at = int(number(settings.get("lowAt")) or 20)
     rows = []
     found = sorted(((systray or {}).get("battery") or {}).items()) + sorted((others or {}).items())
     for serial, d in found:
-        if wanted and wanted != serial:
+        if picked and serial not in picked:
             continue
-        rows.append({"name": d.get("Device") or serial, "level": max(0, min(100, int(number(d.get("Level")) or 0))),
-                     "charging": bool(d.get("Charging"))})
+        if wanted and not picked and wanted != serial:
+            continue
+        level = max(0, min(100, int(number(d.get("Level")) or 0)))
+        rows.append({"name": picked.get(serial) or d.get("Device") or serial, "level": level,
+                     "charging": bool(d.get("Charging")), "low": level <= low_at})
     return rows
 
 
@@ -964,6 +988,7 @@ def calendar_days(year, month, week_start_sunday, today):
             day, cell_month, cell_year, muted = i - offset + 1, month, year, False
         weekday = datetime(cell_year, cell_month, day).isoweekday()
         cells.append({"day": day, "muted": muted, "weekend": weekday >= 6,
+                      "week": datetime(cell_year, cell_month, day).isocalendar()[1],
                       "today": (cell_year, cell_month, day) == (today.year, today.month, today.day)})
     return cells
 
@@ -981,6 +1006,7 @@ class Edge(QObject):
     statusChanged = Signal()
     clockChanged = Signal()
     screenChanged = Signal()
+    pageChanged = Signal()
 
     def __init__(self, backend, parent=None, sensors=None, media=None, home_assistant=None, energy=None):
         super().__init__(parent or backend)
@@ -989,10 +1015,11 @@ class Edge(QObject):
         self.home_assistant = home_assistant
         if home_assistant is not None:
             home_assistant.statesChanged.connect(self._rebuild)
-        self._network = getattr(sensors or sensors_module, "NetworkRate", sensors_module.NetworkRate)()
+        self._network_rate = getattr(sensors or sensors_module, "NetworkRate", sensors_module.NetworkRate)
+        self._network = {}
         self._processes = getattr(sensors or sensors_module, "ProcessTop", sensors_module.ProcessTop)()
         self._system_info = getattr(sensors or sensors_module, "system_info", sensors_module.system_info)
-        self._net_history = []
+        self._net_history = {}
         self._power_history = []
         self._aio_history = []
         self.energy = energy or EnergyMeter()
@@ -1062,8 +1089,11 @@ class Edge(QObject):
         self._raw = {}
         self._status = ""
         self._history = {}
-        self._weather_at = 0
+        self._weather_at = {}
         self._weather_key = None
+        self._pages = [{"name": "", "when": "", "from": "", "to": ""}]
+        self._page = 0
+        self._grid = (COLUMNS, ROWS)
         self._ticks = 0
         self._kiosk = self._previewing = False
         self._profiles = {}
@@ -1108,13 +1138,29 @@ class Edge(QObject):
             self._screen_name = name
             self.screenChanged.emit()
 
-    @Property(int, constant=True)
+    @Property(int, notify=itemsChanged)
     def columns(self):
-        return COLUMNS
+        return self._grid[0]
 
-    @Property(int, constant=True)
+    @Property(int, notify=itemsChanged)
     def rows(self):
-        return ROWS
+        return self._grid[1]
+
+    @Property("QVariantList", notify=itemsChanged)
+    def pages(self):
+        return self._pages
+
+    @Property(int, notify=pageChanged)
+    def page(self):
+        """The page the kiosk shows."""
+        return self._page
+
+    @Slot(int)
+    def showPage(self, page):
+        page = max(0, min(len(self._pages) - 1, int(page)))
+        if page != self._page:
+            self._page = page
+            self.pageChanged.emit()
 
     @Property(str, notify=clockChanged)
     def clockTime(self):
@@ -1141,11 +1187,16 @@ class Edge(QObject):
         self._previewing = bool(active)
         self._update_running()
 
-    def set_items(self, items):
+    def set_items(self, items, pages=None, grid=None):
         """The widgets the kiosk shows (from the saved layout)."""
         self._items = items
+        if pages is not None:
+            self._pages = pages
+        if grid is not None:
+            self._grid = tuple(grid)
         self.itemsChanged.emit()
-        self._weather_at = 0
+        self.showPage(self._page)       # the page may be gone
+        self._weather_at = {}
         self._rebuild()
         if self.tick_timer.isActive():
             self._tick()
@@ -1165,6 +1216,11 @@ class Edge(QObject):
 
     def _templates(self):
         return {i["template"] for i in self._all()}
+
+    def _shown_templates(self):
+        """The widgets on the screen now; the audio widgets only listen while they are."""
+        return {i["template"] for i in self._items if (i.get("page") or 0) == self._page} | \
+            {i["template"] for i in (self._preview if self._previewing else [])}
 
     def _tick(self):
         self.clockChanged.emit()
@@ -1190,6 +1246,8 @@ class Edge(QObject):
             elif name == "storageTemp":
                 self._raw["storageTemp"] = self.sensors.storage_temperatures()
             elif name == "media":
+                self.media_player.preferred = next((i["settings"].get("player") or "" for i in self._all()
+                                                    if i["template"] == "xeneon-media-player"), "")
                 self.media_player.refresh()
             else:
                 # Device sensors and batteries: still from OpenLinkHub
@@ -1235,7 +1293,7 @@ class Edge(QObject):
             elif t == "xeneon-cooling-overview":
                 out[key] = {"rows": cooling_rows(raw.get("devices"), s)}
             elif t == "xeneon-memory":
-                out[key] = memory_view(raw.get("memory"))
+                out[key] = memory_view(raw.get("memory"), int(number(s.get("fullAt")) or 0))
             elif t == "xeneon-storage":
                 out[key] = {"rows": storage_rows(raw.get("storage"), s),
                             "temperatures": storage_temperatures(raw.get("storageTemp"), s)}
@@ -1253,13 +1311,13 @@ class Edge(QObject):
             elif t == "xeneon-profile-shortcuts":
                 out[key] = self._profiles.get(s.get("deviceId") or "", {"profiles": [], "available": False})
             elif t == "xeneon-network":
-                out[key] = network_view(self._net_history, s)
+                out[key] = network_view(self._net_history.get(key, []), s)
             elif t == "xeneon-power":
                 out[key] = power_view(raw.get("power"), self._power_history, s)
             elif t == "xeneon-gpu-details":
                 out[key] = gpu_details_view(raw.get("gpuTemp"), raw.get("gpuLoad"), getattr(self.gpu, "details", {}), s)
             elif t == "xeneon-processes":
-                out[key] = processes_view(raw.get("processes:" + key))
+                out[key] = processes_view(raw.get("processes:" + key), s)
             elif t == "xeneon-system":
                 out[key] = system_view(raw.get("system"))
             elif t in ("xeneon-homeassistant", "xeneon-ha-buttons"):
@@ -1293,11 +1351,11 @@ class Edge(QObject):
                 out[key] = system.disk_health_view(raw["diskHealth"]) if "diskHealth" in raw \
                     else {"available": False, "reason": "loading"}
             elif t == "xeneon-disk-activity":
-                out[key] = system.disk_activity_view(raw.get("diskActivity"), self._disk_models)
+                out[key] = system.disk_activity_view(raw.get("diskActivity"), self._disk_models, s.get("disks") or "")
             elif t == "xeneon-swap":
                 out[key] = system.swap_view(raw.get("swap"))
             elif t == "xeneon-services":
-                out[key] = system.services_view(raw["services"]) if "services" in raw \
+                out[key] = system.services_view(raw[key + ":services"]) if key + ":services" in raw \
                     else {"available": False, "reason": "loading"}
             elif t in ("xeneon-updates", "xeneon-containers", "xeneon-journal") and t not in raw:
                 out[key] = {"available": False, "reason": "loading"}
@@ -1305,9 +1363,9 @@ class Edge(QObject):
                 out[key] = dict(host.updates_view(raw[t]), checked=self._updates_checked,
                                 every=int(s.get("checkHours") or 6))
             elif t == "xeneon-containers":
-                out[key] = host.containers_view(raw[t])
+                out[key] = host.containers_view(raw[t], bool(s.get("runningOnly")))
             elif t == "xeneon-journal":
-                out[key] = host.journal_view(raw[t], int(s.get("hours") or 1))
+                out[key] = host.journal_view(raw[t], int(s.get("hours") or 1), hide=desktop.name_set(s.get("hide")))
             elif t in ("xeneon-logins", "xeneon-kernel", "xeneon-steam") and t not in raw:
                 out[key] = {"available": False, "reason": "loading"}
             elif t == "xeneon-logins":
@@ -1323,7 +1381,7 @@ class Edge(QObject):
             elif t == "xeneon-steam-launcher":
                 out[key] = play.launcher_view(game.steam_root(), max(1, min(20, int(s.get("count") or 6))))
             elif t == "xeneon-steam-friends":
-                out[key] = play.friends_view(raw.get(t))
+                out[key] = play.friends_view(raw.get(t), s.get("show") or "all")
             elif t == "xeneon-power-profile":
                 out[key] = play.profile_view(raw[t]) if t in raw else {"available": False, "reason": "loading"}
             elif t == "xeneon-game-mode":
@@ -1345,16 +1403,17 @@ class Edge(QObject):
             elif t == "xeneon-release":
                 out[key] = online.countdown_view(s, raw.get(key + ":release"))
             elif t == "xeneon-wishlist":
-                out[key] = desk.wishlist_view(raw.get(key + ":wishlist"), int(s.get("minDiscount") or 1))
+                out[key] = desk.wishlist_view(raw.get(key + ":wishlist"), int(s.get("minDiscount") or 1),
+                                                   max_price=float(number(s.get("maxPrice")) or 0))
             elif t == "xeneon-controllers":
                 out[key] = desk.controllers_view(raw.get("controllers") or [])
             elif t == "xeneon-tasks":
                 entity = (s.get("listEntity") or "").strip()
                 if entity:
                     found = raw.get(key + ":tasks")
-                    out[key] = desk.tasks_view(*(found if found else (None, entity)))
+                    out[key] = desk.tasks_view(*(found if found else (None, entity)), hide_done=bool(s.get("hideDone")))
                 else:
-                    out[key] = desk.tasks_view(self._local_tasks.items(), "local")
+                    out[key] = desk.tasks_view(self._local_tasks.items(), "local", hide_done=bool(s.get("hideDone")))
             elif t == "xeneon-pomodoro":
                 out[key] = self._pomodoro.view(s)
             elif t == "xeneon-timers":
@@ -1371,7 +1430,8 @@ class Edge(QObject):
             elif t == "xeneon-mail":
                 out[key] = notes.mail_view(raw.get(key + ":mail"))
             elif t == "xeneon-world-clocks":
-                out[key] = notes.clocks_view(notes.zone_list(s.get("zones")), seconds=bool(s.get("showSeconds")))
+                out[key] = notes.clocks_view(notes.zone_list(s.get("zones")), seconds=bool(s.get("showSeconds")),
+                                                 twelve=s.get("hourFormat") == "12")
             elif t == "xeneon-date-week":
                 out[key] = launch.date_view()
             elif t == "xeneon-countdown":
@@ -1428,7 +1488,7 @@ class Edge(QObject):
                 out[key] = homelab.doorbell_view(s, self._ha_login() is not None, bell.rang_at if bell else 0,
                                                  key + "/bell" if raw.get(key + ":image") else "")
             elif t == "xeneon-mic-level":
-                out[key] = net.mic_view(self._mic.present, raw.get("audio"))
+                out[key] = net.mic_view(self._mic.present, raw.get("audio"), s.get("microphone") or "")
             elif t == "xeneon-speedtest":
                 out[key] = self._speed().view()
             elif t == "xeneon-network-devices":
@@ -1453,21 +1513,23 @@ class Edge(QObject):
                                                 self._player_state())
             elif t == "xeneon-windows":
                 windows = self._windows_source()
-                out[key] = desktop.windows_view(windows.windows, windows.kind, int(s.get("count") or 8))
+                out[key] = desktop.windows_view(windows.windows, windows.kind, int(s.get("count") or 8),
+                                                     desktop.name_set(s.get("hide")))
             elif t == "xeneon-desktops":
-                out[key] = desktop.desktops_view(raw.get(t))
+                out[key] = desktop.desktops_view(raw.get(t), s.get("names") or "")
             elif t == "xeneon-volumes":
-                out[key] = desktop.devices_view(raw.get("audio"), bool(s.get("showInputs")))
+                out[key] = desktop.devices_view(raw.get("audio"), bool(s.get("showInputs")),
+                                                s.get("outputs") or "", s.get("inputs") or "")
             elif t == "xeneon-app-volumes":
-                out[key] = desktop.streams_view(raw.get("audio"))
+                out[key] = desktop.streams_view(raw.get("audio"), s.get("hideApps") or "")
             elif t == "xeneon-audio-output":
-                out[key] = desktop.outputs_view(raw.get("audio"))
+                out[key] = desktop.outputs_view(raw.get("audio"), s.get("outputs") or "")
             elif t == "xeneon-board-temps":
                 out[key] = host.board_view(raw.get("boardTemps"), s, to_unit)
             elif t == "xeneon-voltages":
                 out[key] = host.voltages_view(raw.get("voltages"))
             elif t == "xeneon-microphone":
-                out[key] = views.microphone_view(raw.get("microphone"))
+                out[key] = views.microphone_view(raw.get("microphone:" + (s.get("microphone") or "")))
             elif t == "xeneon-battery-alert":
                 others, _denied = raw.get("otherBatteries") or ({}, False)
                 out[key] = views.battery_alert_view(battery_rows(raw.get("systray"), {}, others), s)
@@ -1495,12 +1557,16 @@ class Edge(QObject):
 
     def _tick_own(self, templates):
         items = self._all()
-        if "xeneon-network" in templates:
-            s = next(i["settings"] for i in items if i["template"] == "xeneon-network")
-            rate = self._network.read(s.get("interface") or "")
-            if rate is not None:
-                keep = max(10, int(s.get("historySeconds") or 60))
-                self._net_history = (self._net_history + [rate])[-keep:]
+        for item in items:
+            # Every network widget measures its own connection
+            if item["template"] == "xeneon-network":
+                s, key = item["settings"], item["key"]
+                if key not in self._network:
+                    self._network[key] = self._network_rate()
+                rate = self._network[key].read(s.get("interface") or "")
+                if rate is not None:
+                    keep = max(10, int(s.get("historySeconds") or 60))
+                    self._net_history[key] = (self._net_history.get(key, []) + [rate])[-keep:]
         if "xeneon-gpu-details" in templates and "gpu" not in {n for t in templates for n in NEEDS.get(t, [])}:
             self.gpu.refresh()
         if templates & PSU_TEMPLATES and self._ticks % 2 == 0:
@@ -1514,8 +1580,8 @@ class Edge(QObject):
             for item in items:
                 if item["template"] == "xeneon-processes":
                     s = item["settings"]
-                    self._raw["processes:" + item["key"]] = self._processes.read(s.get("sortBy") or "cpu",
-                                                                                 int(s.get("count") or 5))
+                    self._raw["processes:" + item["key"]] = self._processes.read(
+                        s.get("sortBy") or "cpu", int(s.get("count") or 5) + len(desktop.name_set(s.get("hide"))))
         if templates & {"xeneon-battery-status", "xeneon-battery-alert"} and self._ticks % 10 == 0:
             self._raw["otherBatteries"] = other_batteries()
         # Game mode needs the fans only when it sets a fan profile
@@ -1536,10 +1602,11 @@ class Edge(QObject):
             self._raw["swap"] = system.swap_info()
         if "xeneon-disk-health" in templates and (self._ticks % 300 == 0 or "diskHealth" not in self._raw):
             self._background("diskHealth", self._udisks.read)
-        if "xeneon-services" in templates and (self._ticks % 5 == 0 or "services" not in self._raw):
-            units = system.parse_units(next(i["settings"] for i in items
-                                            if i["template"] == "xeneon-services").get("services"))
-            self._background("services", lambda: self._services.read(units))
+        for item in items:
+            name = item["key"] + ":services"
+            if item["template"] == "xeneon-services" and (self._ticks % 5 == 0 or name not in self._raw):
+                self._background(name, lambda u=system.parse_units(item["settings"].get("services")):
+                                 self._services.read(u))
         every = 3600 * max(1, min(48, int(next((i["settings"] for i in items if i["template"] == "xeneon-updates"),
                                                {}).get("checkHours") or 6)))
         if "xeneon-updates" in templates and (self._ticks % every == 0 or "xeneon-updates" not in self._raw):
@@ -1601,7 +1668,8 @@ class Edge(QObject):
         if "xeneon-microphone" in templates and self._ticks % 2 == 0:
             if self._microphone is None:
                 self._microphone = views.Microphone()
-            self._raw["microphone"] = self._microphone.read()
+            for device in {i["settings"].get("microphone") or "" for i in items if i["template"] == "xeneon-microphone"}:
+                self._raw["microphone:" + device] = self._microphone.read(device)
         if "xeneon-aio" in templates and self._ticks % 2 == 0:
             s = next(i["settings"] for i in items if i["template"] == "xeneon-aio")
             aio = find_aio(self._raw.get("devices"), s.get("deviceId") or "")
@@ -1720,8 +1788,8 @@ class Edge(QObject):
 
     def _spectrum_frame(self):
         """20 times a second while the spectrum or the microphone level is shown."""
-        templates = self._templates()
-        bars = self._spectrum_bars()
+        templates = self._shown_templates()
+        bars = self._spectrum_bars() if "xeneon-spectrum" in templates else 0
         live = self.tick_timer.isActive()
         if not bars or not live:
             self._capture.stop()
@@ -1747,13 +1815,16 @@ class Edge(QObject):
 
     def _tick_media(self, items, templates):
         """Widgets 84-88: spectrum capture, lyrics of the song now, Spotify present, podcast feeds."""
-        if "xeneon-spectrum" in templates and self._capture.present:
+        shown = self._shown_templates()
+        if "xeneon-spectrum" in shown and self._capture.present:
             self._capture.start()
             if not self.spectrum_timer.isActive():
                 self.spectrum_timer.start()
         elif self._capture.running:
             self._capture.stop()
-        if "xeneon-mic-level" in templates and self._mic.present:
+        if "xeneon-mic-level" in shown:
+            self._mic.use(next(i["settings"].get("microphone") or "" for i in items if i["template"] == "xeneon-mic-level"))
+        if "xeneon-mic-level" in shown and self._mic.present:
             self._mic.start()
             if not self.spectrum_timer.isActive():
                 self.spectrum_timer.start()
@@ -1973,10 +2044,10 @@ class Edge(QObject):
             if t == "xeneon-news" and info.feed_url(s.get("feedUrl")):
                 every = 60 * max(5, int(s.get("refreshMinutes") or 15))
                 if self._ticks % every == 0 or key + ":news" not in self._raw:
-                    def read(url=info.feed_url(s["feedUrl"]), count=max(1, min(12, int(s.get("count") or 6))),
+                    def read(urls=info.feed_urls(s["feedUrl"]), count=max(1, min(12, int(s.get("count") or 6))),
                              before=self._raw.get(key + ":news") or {}):
                         try:
-                            return info.fetch_feed(url, count)
+                            return info.fetch_feeds(urls, count)
                         except Exception:
                             return dict(before, error=True)
                     self._background(key + ":news", read)
@@ -2543,11 +2614,11 @@ class Edge(QObject):
         self.api.post("/api/userProfile/change", {"deviceId": serial, "userProfileName": name}, self._report)
         self._refresh_soon()
 
-    @Slot()
-    def toggleMicrophone(self):
+    @Slot(str)
+    def toggleMicrophone(self, device=""):
         if self._microphone is not None:
-            self._microphone.toggle()
-            self._raw["microphone"] = self._microphone.read()
+            self._microphone.toggle(device)
+            self._raw["microphone:" + device] = self._microphone.read(device)
             self._rebuild()
 
     @Slot()
@@ -2687,9 +2758,9 @@ class Edge(QObject):
                 continue
             s = item["settings"]
             interval = max(5, int(s.get("refreshInterval") or 10)) * 60
-            if self._weather_at and time.time() - self._weather_at < interval:
+            if time.time() - self._weather_at.get(item["key"], 0) < interval:
                 continue
-            self._weather_at = time.time()
+            self._weather_at[item["key"]] = time.time()
             if s.get("latitude") is None or s.get("longitude") is None:
                 continue
             url = QUrl(self.weather_url)

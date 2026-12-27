@@ -16,7 +16,7 @@ OpenLinkHub is no longer needed. Estimates are rough.
 | 7 | HS80 MAX and other headsets: lighting, equalizer, sidetone, sleep | **done** (0.8) for the HS80 MAX WIRELESS: profiles, effect, brightness, zone colours, equalizer, sidetone, mic LED, sleep, buttons. Other headsets (Virtuoso with noise cancelling, HS80 RGB, VOID) still to do |
 | 8 | XENEON EDGE: native kiosk on the XENEON EDGE, widgets, layout editor, store | **part 1 done** (0.9): native fullscreen kiosk with all 16 upstream widgets, the fork's layout and widget settings. The native layout editor came with step A (0.10). Own HTML widgets and the widget store came in 0.19 (see below). Still to do: touch testing on the real screen |
 | 9 | Other device types (mice, controllers, LCDs, Commander hubs, memory) | later |
-| 10 | Packaging (Flatpak), translations | later; Flatpak moves to step G |
+| 10 | Packaging (Flatpak), translations | German and French **done** (0.40); Flatpak moves to step G |
 
 ## Notes for step 8 (XENEON EDGE)
 Decided on 2026-11-10: the native kiosk is QML only. Custom HTML widgets from the
@@ -72,6 +72,23 @@ Quartercore, **one device at a time**, while OpenLinkHub keeps the others.
 | E | K100 | in three parts. **E1 done** (0.14), tested on 2026-11-11 (HS80 scroll press as Play/Pause): virtual keyboard and mouse through uinput (`core/inputs.py`, OpenLinkHub's action table), macros played from OpenLinkHub's macro files (`core/macros.py`), all HS80 button actions. **E2 done** (0.15), switched over and tested on the real K100 on 2026-11-11 (colours, typing, control dial, lock key): the K100 in quartercore-core (`core/k100.py`) with key colours and colour profiles, effects (circle, circleshift and spinner added to `core/rgb.py`), brightness, layout, polling rate (the keyboard reconnects and is taken over again), control dial and its colours, debounce, performance with the lock key, device profiles, and the key assignments (they were planned for E3, but the lock and dial keys need the key reports anyway); the RGB effect settings of the lighting page for the K100 and HS80. **E3 done** (0.16): macros made, changed and played by quartercore-core (`core/macros.py`, `~/.config/Quartercore/core/macros/`, OpenLinkHub's macros copied once; a new step gets the next free number). Still to do: DPI and sniper actions (need a mouse driver), absolute mouse moves in macros | `k100` (3252), `inputmanager`, `macro`, `keyboards` | medium |
 | F | iCUE LINK System Hub | in three parts. **F1 built** (0.17): watching only, quartercore-core works out the speeds OpenLinkHub sets (`core/cooling.py`: curves, failsafes, sensors) from OpenLinkHub's API, with its own and with OpenLinkHub's temperatures, shows them on the hub page and logs the changes; nothing goes to the hub. **F2**: take the hub over for RGB and readings, fans and pump on the hub's own curve (hardware mode). **F3**: fans and pump, with a watchdog and a safe fallback, after the log of F1 has been compared for some days | `lsh` (6087), `temperatures` | **high** |
 | G | Remove OpenLinkHub | the proxy goes; Quartercore installs on its own; Flatpak (was step 10) | | low |
+
+### Part 3: every device OpenLinkHub knows
+The goal (chosen 2026-12-27): every device of OpenLinkHub's list works natively. That takes two
+layers per group. A **page** controls the device through OpenLinkHub, so it is safe to make without
+the hardware. An **own driver** in quartercore-core replaces OpenLinkHub for that device; it stays
+off until OpenLinkHub is told to leave the device alone, and is marked "not tested" until somebody
+with the hardware has reported that it works.
+
+| Group | Page | Own driver |
+|---|---|---|
+| Headsets | **done** (0.39) | HS80 MAX, HS80 MAX V2 (not tested); then VIRTUOSO, HS55, VOID V2, HS80 RGB, VOID ELITE |
+| Keyboards | done, tested on the K100 only | K100; then the other keyboards |
+| Mice and their Slipstream dongles | **done** (0.39, not tested) | later |
+| Controllers (SCUF) | next | later |
+| Commander Core, XT, DUO and PRO, H100i-H170i and other coolers | later | last, after step F: a bug can overheat a computer |
+| Lighting (Lighting Node, LT100, ST100, mouse mats), LCDs, NEXUS | later | later |
+| Memory, USB-dongle power supplies | later | later; memory is written over SMBus, where a mistake can damage the module |
 
 ### Safety for step F (fans and pump)
 - A bug in the fan or pump control can overheat the computer, so this step

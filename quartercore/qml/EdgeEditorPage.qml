@@ -6,6 +6,7 @@
 // move it, drag the corner to resize it; it snaps to the 24 x 12 grid and
 // can't cover another widget. Nothing changes on the XENEON EDGE until "Save".
 // Modified by wwoutt, 2026-11-11: own widgets and the widget store
+// Modified by wwoutt, 2026-12-27: any screen, pages, copies, undo and redo, backups
 
 import QtQuick
 import QtQuick.Controls
@@ -21,10 +22,21 @@ Flickable {
     readonly property var current: edgeEditor.selectedItem
     readonly property bool hasCurrent: current.key !== undefined
 
-    Component.onCompleted: { edge.setPreview(true); edgeEditor.refreshChoices() }
+    Component.onCompleted: { edge.setPreview(true); edgeEditor.refreshChoices(); Qt.callLater(showReview) }
     Component.onDestruction: edge.setPreview(false)
 
     WidgetStore { id: store }
+
+    // An update that runs code of the community: read it in the store first
+    function showReview() {
+        if (!appUpdates.review.ref) return
+        store.review(appUpdates.review.kind, appUpdates.review.ref)
+        appUpdates.reviewShown()
+    }
+    Connections {
+        target: appUpdates
+        function onReviewNeeded() { page.showReview() }
+    }
 
     ColumnLayout {
         id: content
@@ -37,10 +49,9 @@ Flickable {
             Layout.fillWidth: true
             ColumnLayout {
                 spacing: 0
-                Label { text: qsTr("XENEON EDGE layout"); font.pixelSize: 26 }
+                Label { text: qsTr("Kiosk layout"); font.pixelSize: 26 }
                 Label {
-                    text: (edge.screenName ? qsTr("Screen: %1.").arg(edge.screenName) : qsTr("No 2560 × 720 screen found."))
-                          + " " + (settings.edgeKiosk ? qsTr("The kiosk is on.") : qsTr("The kiosk is off."))
+                    text: kiosk.status + " " + (settings.edgeKiosk ? qsTr("The kiosk is on.") : qsTr("The kiosk is off."))
                     opacity: 0.6
                 }
             }
@@ -60,23 +71,16 @@ Flickable {
                 text: qsTr("Add widget")
                 icon.name: "list-add"
                 enabled: edgeEditor.available.length > 0
-                onClicked: addMenu.popup()
-                Menu {
-                    id: addMenu
-                    Repeater {
-                        model: edgeEditor.available
-                        delegate: MenuItem {
-                            text: modelData.name
-                            onTriggered: modelData.custom ? edgeEditor.addCustom(modelData.custom) : edgeEditor.add(modelData.id)
-                        }
-                    }
-                }
+                onClicked: addWidget.open()
+                AddWidget { id: addWidget; y: parent.height + 4 }
             }
             Button {
                 text: qsTr("Widget store")
                 icon.name: "get-hot-new-stuff"
                 onClicked: store.open()
             }
+            UpdateButton {}
+            LayoutFiles {}
             Button { text: qsTr("Default widgets"); onClicked: edgeEditor.resetDefaults() }
             Button {
                 text: qsTr("Take over from OpenLinkHub")
@@ -86,6 +90,15 @@ Flickable {
                 onClicked: edgeEditor.importFromOpenLinkHub()
             }
             Item { Layout.fillWidth: true }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Button { text: qsTr("Undo"); icon.name: "edit-undo"; enabled: edgeEditor.canUndo; onClicked: edgeEditor.undo() }
+            Button { text: qsTr("Redo"); icon.name: "edit-redo"; enabled: edgeEditor.canRedo; onClicked: edgeEditor.redo() }
+            Shortcut { sequences: [StandardKey.Undo]; onActivated: edgeEditor.undo() }
+            Shortcut { sequences: [StandardKey.Redo]; onActivated: edgeEditor.redo() }
+            Item { Layout.fillWidth: true }
             Label {
                 visible: edgeEditor.problem !== ""
                 text: edgeEditor.problem
@@ -93,7 +106,7 @@ Flickable {
                 elide: Text.ElideRight
                 Layout.maximumWidth: 320
             }
-            Button { text: qsTr("Undo"); enabled: edgeEditor.dirty; onClicked: edgeEditor.revert() }
+            Button { text: qsTr("Back to the saved layout"); enabled: edgeEditor.dirty; onClicked: edgeEditor.revert() }
             Button {
                 text: qsTr("Save")
                 icon.name: "document-save"
@@ -103,35 +116,53 @@ Flickable {
             }
         }
 
+        // The layout was made for a screen with another shape
+        RowLayout {
+            readonly property var grid: kiosk.fittingGrid
+            visible: grid.columns !== undefined && (grid.columns !== edgeEditor.columns || grid.rows !== edgeEditor.rows)
+            Layout.fillWidth: true
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("This layout was made for another screen size. Fit it to give the widgets their normal size; what doesn't fit goes to a new page.")
+            }
+            Button { text: qsTr("Fit to this screen"); onClicked: edgeEditor.fitGrid(parent.grid.columns, parent.grid.rows) }
+        }
+
+        EditorPages { Layout.fillWidth: true }
+
         // Preview at scale
         Item {
             id: preview
+            // The size of the screen; without one, the size that suits the grid
+            readonly property real fullW: kiosk.screenWidth > 0 ? kiosk.screenWidth : edgeEditor.columns * 2560 / 24
+            readonly property real fullH: kiosk.screenHeight > 0 ? kiosk.screenHeight : edgeEditor.rows * 60
+            readonly property real factor: Math.min(width / fullW, 620 / fullH)
             Layout.fillWidth: true
-            Layout.preferredHeight: width * 720 / 2560
-            readonly property real factor: width / 2560
+            Layout.preferredHeight: fullH * factor
 
             Rectangle {
                 id: canvas
-                width: 2560
-                height: 720
+                width: preview.fullW
+                height: preview.fullH
                 scale: preview.factor
                 transformOrigin: Item.TopLeft
                 color: "#07090c"
-                readonly property real cellW: 2560 / edge.columns
-                readonly property real cellH: 720 / edge.rows
+                readonly property real cellW: width / edgeEditor.columns
+                readonly property real cellH: height / edgeEditor.rows
 
                 // Grid lines
                 Repeater {
-                    model: edge.columns - 1
-                    Rectangle { x: (index + 1) * canvas.cellW; width: 1; height: 720; color: "#141a22" }
+                    model: edgeEditor.columns - 1
+                    Rectangle { x: (index + 1) * canvas.cellW; width: 1; height: canvas.height; color: "#141a22" }
                 }
                 Repeater {
-                    model: edge.rows - 1
-                    Rectangle { y: (index + 1) * canvas.cellH; width: 2560; height: 1; color: "#141a22" }
+                    model: edgeEditor.rows - 1
+                    Rectangle { y: (index + 1) * canvas.cellH; width: canvas.width; height: 1; color: "#141a22" }
                 }
 
                 Repeater {
-                    model: edgeEditor.items.filter(i => !i.hidden)
+                    model: edgeEditor.items.filter(i => !i.hidden && i.page === edgeEditor.page)
                     delegate: Item {
                         id: tile
                         required property var modelData
@@ -236,18 +267,18 @@ Flickable {
                     spacing: 2
                     Label { text: qsTr("Widgets"); font.bold: true }
                     Repeater {
-                        model: edgeEditor.items
+                        model: edgeEditor.items.filter(i => i.page === edgeEditor.page)
                         delegate: RowLayout {
                             Layout.fillWidth: true
                             CheckBox {
                                 checked: !modelData.hidden
                                 onToggled: edgeEditor.setHidden(modelData.key, !checked)
                                 ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Show on the XENEON EDGE")
+                                ToolTip.text: qsTr("Show on the kiosk")
                             }
                             ItemDelegate {
                                 Layout.fillWidth: true
-                                text: qsTr(modelData.name)
+                                text: qsTr(modelData.name) + (modelData.copy > 1 ? " " + modelData.copy : "")
                                 highlighted: edgeEditor.selected === modelData.key
                                 opacity: modelData.hidden ? 0.5 : 1
                                 onClicked: edgeEditor.select(modelData.key)
@@ -273,6 +304,32 @@ Flickable {
                         visible: !page.hasCurrent
                         text: qsTr("Choose a widget to change its settings.")
                         opacity: 0.7
+                    }
+                    RowLayout {
+                        visible: page.hasCurrent
+                        Layout.fillWidth: true
+                        Button {
+                            visible: page.current.template !== "custom"
+                            text: qsTr("Duplicate")
+                            icon.name: "edit-copy"
+                            onClicked: edgeEditor.duplicate(page.current.key)
+                        }
+                        Label { visible: edgeEditor.pages.length > 1; text: qsTr("Page") }
+                        ComboBox {
+                            visible: edgeEditor.pages.length > 1
+                            Layout.preferredWidth: 180
+                            model: edgeEditor.pages.map((p, i) => p.name || qsTr("Page %1").arg(i + 1))
+                            currentIndex: page.hasCurrent ? page.current.page : 0
+                            onActivated: index => edgeEditor.moveToPage(page.current.key, index)
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    Label {
+                        visible: page.hasCurrent && edgeEditor.sharesSource
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        opacity: 0.7
+                        text: qsTr("Widgets of this kind share one source: device, account and history follow the first one. Colours and sizes are its own.")
                     }
                     WidgetSettings {
                         visible: page.hasCurrent && page.current.template !== "custom"

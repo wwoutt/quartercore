@@ -55,7 +55,7 @@ EdgeCard {
         MouseArea {
             id: touch
             anchors.fill: parent
-            onClicked: edge.toggleMicrophone()
+            onClicked: edge.toggleMicrophone(settings.microphone || "")
         }
     }
 }

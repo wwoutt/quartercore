@@ -8,6 +8,7 @@
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -81,12 +82,25 @@ class Wishlist:
         return {"games": games, "count": len(apps)}
 
 
-def wishlist_view(found, minimum=1, clock=time.time):
+def price_number(text):
+    """12.49 from "12,49€", "$12.49" or "1.299,00 zł"; None without a number."""
+    digits = re.sub(r"[^\d.,]", "", str(text or ""))
+    if not re.search(r"\d", digits):
+        return None
+    head, _, tail = digits.replace(",", ".").rpartition(".")
+    if head and len(tail) == 2:
+        return float(head.replace(".", "") + "." + tail)
+    return float((head + tail).replace(".", ""))
+
+
+def wishlist_view(found, minimum=1, clock=time.time, max_price=0):
     if found is None:
         return {"available": False, "reason": "loading"}
     if found.get("error"):
         return {"available": False, "reason": found["error"]}
-    deals = sorted((g for g in found["games"] if g["discount"] >= minimum), key=lambda g: (-g["discount"], g["name"]))
+    deals = sorted((g for g in found["games"] if g["discount"] >= minimum
+                    and (not max_price or (price_number(g.get("price")) or 0) <= max_price)),
+                   key=lambda g: (-g["discount"], g["name"]))
     for deal in deals:
         deal["until"] = time.strftime("%d-%m", time.localtime(deal["ends"])) if deal["ends"] > clock() else ""
     return {"available": True, "deals": deals, "count": found["count"]}
@@ -188,7 +202,7 @@ class LocalTasks:
         self._save([i for i in self.items() if i["status"] != "completed"])
 
 
-def tasks_view(items, source, error=""):
+def tasks_view(items, source, error="", hide_done=False):
     if error:
         return {"available": False, "reason": error}
     if items is None:
@@ -196,7 +210,10 @@ def tasks_view(items, source, error=""):
     rows = [{"uid": i.get("uid") or "", "summary": i.get("summary") or "", "done": i.get("status") == "completed"}
             for i in items]
     rows.sort(key=lambda r: r["done"])     # open tasks first, in their own order
-    return {"available": True, "source": source, "tasks": rows, "open": sum(1 for r in rows if not r["done"])}
+    open_count = sum(1 for r in rows if not r["done"])
+    if hide_done:
+        rows = [r for r in rows if not r["done"]]
+    return {"available": True, "source": source, "tasks": rows, "open": open_count}
 
 
 # --- Pomodoro (67) and stopwatch with timers (68) ---

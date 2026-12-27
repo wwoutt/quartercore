@@ -17,7 +17,8 @@ from PySide6.QtCore import QCoreApplication  # noqa: E402
 
 import fake_openlinkhub  # noqa: E402
 from quartercore.backend import Backend, page_kind  # noqa: E402
-from quartercore.headset import Headset, button_body, equalizer_body, headset_view  # noqa: E402
+from quartercore.headset import TEMPLATES, Headset, equalizer_body, headset_view  # noqa: E402
+from quartercore.devicepage import button_body  # noqa: E402
 from test_backend import wait  # noqa: E402
 
 
@@ -27,8 +28,36 @@ class HeadsetViewTest(unittest.TestCase):
 
     def test_page_kind(self):
         self.assertEqual(page_kind(fake_openlinkhub.initial_headset()), "headset")
-        # Other headsets have other features; they stay in the web interface for now
-        self.assertEqual(page_kind({"Template": "virtuosoW.html"}), "web")
+        for template in TEMPLATES:
+            self.assertEqual(page_kind({"Template": template}), "headset")
+        self.assertEqual(page_kind({"Template": "memory.html"}), "web")
+
+    def view_of(self, template, drop=(), profile=None, **fields):
+        device = dict(fake_openlinkhub.initial_headset(), Template=template, **fields)
+        device["DeviceProfile"] = dict(device["DeviceProfile"], **(profile or {}))
+        return headset_view({k: v for k, v in device.items() if k not in drop})
+
+    def test_each_headset_shows_what_it_has(self):
+        wired = self.view_of("hs80rgb.html", drop=("Connected", "BatteryLevel", "KeyAssignment"))
+        self.assertTrue(wired["connected"])
+        self.assertEqual((wired["hasBattery"], wired["hasSidetone"], wired["hasMicLed"], wired["sleepModes"], wired["buttons"]),
+                         (False, False, False, [], []))
+        hs55 = self.view_of("hs55W.html")                       # lists a mic LED, but can't switch it
+        self.assertEqual((hs55["hasLighting"], hs55["hasMicLed"], hs55["hasSidetone"]), (False, False, True))
+        self.assertFalse(self.view_of("virtuosoW.html")["hasSidetone"])
+        self.assertTrue(self.view_of("virtuosoW.html", Usb=False)["sleepModes"])
+        self.assertEqual(self.view_of("virtuosoW.html", Usb=True)["sleepModes"], [])
+        self.assertEqual(self.view["noiseModes"], [])
+        self.assertEqual(self.view["wheels"], [])
+        # The VOID V2 lists noise cancelling, but has no function for it
+        self.assertEqual(self.view_of("voidV2W.html", NoiseCancellations={"0": "Off"})["noiseModes"], [])
+
+    def test_virtuoso_max(self):
+        v = self.view_of("virtuosomaxW.html", NoiseCancellations={"0": "Off", "1": "On", "2": "Transparency"},
+                         WheelOptions={"1": "System Volume", "2": "Bluetooth Volume"},
+                         profile={"NoiseCancellation": 2, "LeftWheel": 1, "RightWheel": 2})
+        self.assertEqual(([o["value"] for o in v["noiseModes"]], v["noiseMode"]), ([0, 1, 2], 2))
+        self.assertEqual([w["value"] for w in v["wheels"]], [1, 2])
 
     def test_fields(self):
         v = self.view
@@ -128,6 +157,15 @@ class HeadsetPageTest(unittest.TestCase):
         count = len(self.state.requests)
         self.headset.setSidetoneValue(101)
         self.assertEqual(len(self.state.requests), count)
+
+    def test_noise_cancelling_and_wheels(self):
+        sent = []
+        self.backend._change = lambda path, body, method="post": sent.append((path, body))
+        self.headset.setNoiseMode(2)
+        self.headset.setWheel(1, 2)
+        self.headset.setWheel(3, 1)
+        self.assertEqual(sent, [("/api/headset/anc", {"deviceId": "HS1", "noiseCancellation": 2}),
+                                ("/api/headset/wheelOption", {"deviceId": "HS1", "wheelId": 1, "wheelOption": 2})])
 
     def test_sleep(self):
         self.headset.setSleepMode(60)

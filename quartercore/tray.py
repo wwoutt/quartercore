@@ -1,6 +1,7 @@
 # Tray icon: temperatures at a glance and quick actions
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-12-27: own system values without OpenLinkHub (localsystem.py)
 #
 # On KDE Plasma this shows up in the system tray (StatusNotifierItem).
 # Left click shows or hides the window.
@@ -49,7 +50,7 @@ class Tray(QObject):
         return "  ·  ".join(parts)
 
     def update_tooltip(self):
-        status = self.temperatures() if self.backend.connected else tr("Not connected to OpenLinkHub")
+        status = self.temperatures() or tr("Not connected to OpenLinkHub")
         self.icon.setToolTip("Quartercore\n" + status)
 
     def build_menu(self):
@@ -58,8 +59,7 @@ class Tray(QObject):
         menu.clear()
         menu.addAction(QIcon.fromTheme("window"), tr("Open Quartercore"), lambda: self.show_window())
 
-        info = menu.addAction(self.temperatures() if self.backend.connected
-                              else tr("Not connected to OpenLinkHub"))
+        info = menu.addAction(self.temperatures() or tr("Not connected to OpenLinkHub"))
         info.setEnabled(False)
         menu.addSeparator()
 
@@ -75,7 +75,7 @@ class Tray(QObject):
             sub.addAction(tr("Open page"), lambda s=hub["serial"]: self.open_device(s))
 
         if self.settings is not None:
-            kiosk = menu.addAction(QIcon.fromTheme("video-display"), tr("Kiosk on the XENEON EDGE"))
+            kiosk = menu.addAction(QIcon.fromTheme("video-display"), tr("Kiosk"))
             kiosk.setCheckable(True)
             kiosk.setChecked(self.settings.edgeKiosk)
             kiosk.toggled.connect(lambda on: setattr(self.settings, "edgeKiosk", on))

@@ -83,6 +83,7 @@ class Microphone:
     def __init__(self, run=None, which=shutil.which):
         self.run = run or self._run
         self.tool = "wpctl" if which("wpctl") else "pactl" if which("pactl") else ""
+        self.pactl = bool(which("pactl"))
 
     @staticmethod
     def _run(args):
@@ -92,8 +93,18 @@ class Microphone:
         except (OSError, subprocess.SubprocessError):
             return ""
 
-    def read(self):
-        """(volume 0-1, muted) or None."""
+    @staticmethod
+    def _named(device):
+        return bool(device) and re.fullmatch(r"[\w.:@-]{1,200}", str(device)) is not None
+
+    def read(self, device=""):
+        """(volume 0-1, muted) or None; device: a pactl source name, empty for the default one."""
+        if self._named(device) and self.pactl:
+            mute = self.run(["pactl", "get-source-mute", device])
+            volume = re.search(r"(\d+)%", self.run(["pactl", "get-source-volume", device]))
+            if "Mute:" not in mute:
+                return None
+            return (int(volume.group(1)) / 100 if volume else 0.0), "yes" in mute.split("Mute:")[1]
         if self.tool == "wpctl":
             return parse_wpctl(self.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]))
         if self.tool == "pactl":
@@ -104,8 +115,10 @@ class Microphone:
             return (int(volume.group(1)) / 100 if volume else 0.0), "yes" in mute.split("Mute:")[1]
         return None
 
-    def toggle(self):
-        if self.tool == "wpctl":
+    def toggle(self, device=""):
+        if self._named(device) and self.pactl:
+            self.run(["pactl", "set-source-mute", device, "toggle"])
+        elif self.tool == "wpctl":
             self.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"])
         elif self.tool == "pactl":
             self.run(["pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle"])

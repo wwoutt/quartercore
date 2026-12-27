@@ -40,7 +40,7 @@ EdgeCard {
         Image {
             id: first
             anchors.fill: parent
-            fillMode: Image.PreserveAspectFit
+            fillMode: card.settings.fill ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             asynchronous: true
             autoTransform: true
             sourceSize: Qt.size(width, height)
@@ -50,7 +50,7 @@ EdgeCard {
         Image {
             id: second
             anchors.fill: parent
-            fillMode: Image.PreserveAspectFit
+            fillMode: card.settings.fill ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             asynchronous: true
             autoTransform: true
             sourceSize: Qt.size(width, height)

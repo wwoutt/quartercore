@@ -249,12 +249,19 @@ class DiskActivity:
                 for name, (r, w) in counts.items() if name in before[1]}
 
 
-def disk_activity_view(rates, models=None):
+def disk_activity_view(rates, models=None, pick=""):
+    """pick: the disks ticked in the settings ("nvme0n1=System" per line), all when none is."""
     if rates is None:
         return {"available": False}
     models = models or {}
-    rows = [{"name": models.get(n) or n, "device": n, "read": _amount(r) + "/s", "write": _amount(w) + "/s",
-             "readRate": r, "writeRate": w} for n, (r, w) in sorted(rates.items())]
+    chosen = {}
+    for line in str(pick or "").splitlines():
+        name, _, label = line.partition("=")
+        if name.strip():
+            chosen[name.strip()] = label.strip()
+    rows = [{"name": chosen.get(n) or models.get(n) or n, "device": n, "read": _amount(r) + "/s",
+             "write": _amount(w) + "/s", "readRate": r, "writeRate": w}
+            for n, (r, w) in sorted(rates.items()) if not chosen or n in chosen]
     top = max([1.0] + [max(r["readRate"], r["writeRate"]) for r in rows])
     for r in rows:
         r["readFill"], r["writeFill"] = r["readRate"] / top, r["writeRate"] / top

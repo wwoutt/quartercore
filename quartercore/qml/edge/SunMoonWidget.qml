@@ -34,6 +34,7 @@ EdgeCard {
         spacing: 16
 
         ColumnLayout {
+            visible: card.settings.show !== "moon"
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 4
@@ -84,6 +85,8 @@ EdgeCard {
         }
 
         ColumnLayout {
+            visible: card.settings.show !== "sun"
+            Layout.fillWidth: card.settings.show === "moon"
             Layout.preferredWidth: parent.width * 0.32
             Layout.fillHeight: true
             spacing: 4

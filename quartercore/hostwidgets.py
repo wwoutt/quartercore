@@ -121,12 +121,16 @@ class Containers:
         return {"tool": self.tool, "containers": found}
 
 
-def containers_view(found):
+def containers_view(found, running_only=False):
     if found is None:
         return {"available": False}
     rows = sorted(found["containers"], key=lambda c: (c["state"] != "running", c["name"].lower()))
+    running = sum(1 for c in rows if c["state"] == "running")
+    count = len(rows)
+    if running_only:
+        rows = [c for c in rows if c["state"] == "running"]
     return {"available": True, "tool": found["tool"],
-            "running": sum(1 for c in rows if c["state"] == "running"), "count": len(rows),
+            "running": running, "count": count,
             "containers": [dict(c, level="ok" if c["state"] == "running" else
                                 "fail" if c["state"] in ("exited", "dead") and "(0)" not in c["status"] else "off")
                            for c in rows]}
@@ -265,9 +269,11 @@ class JournalErrors:
         return found
 
 
-def journal_view(entries, hours=1, now=None):
+def journal_view(entries, hours=1, now=None, hide=()):
+    """hide: program names (lower case) whose errors are left out."""
     if entries is None:
         return {"available": False}
+    entries = [e for e in entries if e["source"].lower() not in hide]
     counts = {}
     for e in entries:
         counts[e["source"]] = counts.get(e["source"], 0) + 1

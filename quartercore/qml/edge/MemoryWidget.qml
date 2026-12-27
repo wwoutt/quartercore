@@ -12,9 +12,10 @@ EdgeCard {
 
     component Bar: Rectangle {
         property real fraction: 0
+        property bool full: false
         Layout.fillWidth: true
         height: 8; radius: 4; color: "#232b36"
-        Rectangle { width: parent.width * Math.max(0, Math.min(1, parent.fraction)); height: parent.height; radius: 4; color: card.accent }
+        Rectangle { width: parent.width * Math.max(0, Math.min(1, parent.fraction)); height: parent.height; radius: 4; color: parent.full ? "#f87171" : card.accent }
     }
 
     Label {
@@ -37,7 +38,7 @@ EdgeCard {
                 font.bold: true
             }
         }
-        Bar { fraction: (info.percent || 0) / 100 }
+        Bar { fraction: (info.percent || 0) / 100; full: !!info.full }
         Label {
             text: qsTr("Used %1 · Total %2 · Available %3").arg(info.used || "").arg(info.total || "").arg(info.free || "")
             color: card.subTextColor

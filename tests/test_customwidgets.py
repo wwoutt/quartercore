@@ -257,6 +257,56 @@ class StoreTest(unittest.TestCase):
         self.store.install("catalog", "code", None, True)
         self.assertTrue(os.access(self.dir / "code" / "data.py", os.X_OK))
 
+    def serve_new_version(self, widget_id, extra):
+        index = json.loads(self.web.files["/index.json"])
+        entry = next(e for e in index["widgets"] if e["id"] == widget_id)
+        for name, data in extra.items():
+            self.web.files["/widgets/%s/%s" % (widget_id, name)] = data
+            entry["files"][name] = hashlib.sha256(data).hexdigest()
+        self.web.files["/index.json"] = json.dumps(index).encode()
+        self.store.cache.clear()
+
+    def test_update_in_one_step(self):
+        self.store.install("catalog", "clock", None, False)
+        self.store.install("catalog", "code", None, True)
+        write_widget(self.dir, "mine", {"name": "Mine"})
+        self.assertEqual(self.store.updates(), [])
+        self.serve_new_version("clock", {"widget.html": b"<p>new</p>"})
+        self.serve_new_version("code", {"data.py": b"print('{1}')\n"})
+        self.assertEqual([(w["id"], w["name"]) for w in self.store.updates()], [("clock", "Clock"), ("code", "Code")])
+        lib.write_private(self.dir / ".settings" / "clock.json", {"TOKEN": "x"})
+        self.store.update("clock")
+        self.store.update("code")       # reviewed, and it ran code before
+        self.assertEqual((self.dir / "clock" / "widget.html").read_bytes(), b"<p>new</p>")
+        self.assertTrue((self.dir / ".settings" / "clock.json").exists())
+        self.assertEqual(self.store.updates(), [])
+
+    def test_update_that_starts_running_code_must_be_read(self):
+        self.store.install("catalog", "clock", None, False)
+        self.serve_new_version("clock", {"data.py": b"print()\n"})
+        with self.assertRaises(StoreError) as caught:
+            self.store.update("clock")
+        self.assertEqual(caught.exception.code, 409)
+        self.assertFalse((self.dir / "clock" / "data.py").exists())
+
+    def test_community_update(self):
+        old, new = "a" * 40, "b" * 40
+        self.store.github_api = self.store.github_raw = self.web.url
+        repo = {"widget.json": json.dumps({"name": "Lamp"}).encode(), "widget.html": HTML.encode(), "data.py": b"1\n"}
+        self.web.files["/repos/someone/lamp"] = b'{"default_branch": "main"}'
+        self.web.files["/repos/someone/lamp/commits/main"] = json.dumps({"sha": old}).encode()
+        self.web.files["/repos/someone/lamp/contents"] = json.dumps(
+            [{"name": n, "type": "file", "size": len(d)} for n, d in repo.items()]).encode()
+        for commit in (old, new):
+            self.web.files.update({"/someone/lamp/%s/%s" % (commit, n): d for n, d in repo.items()})
+        self.store.install("community", "someone/lamp", old, True)
+        self.assertEqual(self.store.updates(), [])
+        self.web.files["/repos/someone/lamp/commits/main"] = json.dumps({"sha": new}).encode()
+        self.assertEqual([w["ref"] for w in self.store.updates()], ["someone/lamp"])
+        with self.assertRaises(StoreError) as caught:       # not reviewed: never code without reading it
+            self.store.update("lamp")
+        self.assertEqual(caught.exception.code, 409)
+
     def test_checksum_mismatch_is_refused(self):
         with self.assertRaises(StoreError):
             self.store.install("catalog", "bad", None, False)

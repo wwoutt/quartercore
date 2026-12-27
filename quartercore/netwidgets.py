@@ -37,12 +37,15 @@ def _run(args, timeout=5):
 
 # --- microphone level (89) ---
 
-def mic_command(which=shutil.which):
+def mic_command(which=shutil.which, device=""):
+    if device and not re.fullmatch(r"[\w.:@-]{1,200}", device):
+        device = ""
     if which("parec"):
-        return ["parec", "--device=@DEFAULT_SOURCE@", "--raw", "--format=s16le", "--rate=%d" % mediaw.RATE,
+        return ["parec", "--device=" + (device or "@DEFAULT_SOURCE@"), "--raw", "--format=s16le", "--rate=%d" % mediaw.RATE,
                 "--channels=1", "--latency-msec=30"]
     if which("pw-record"):
-        return ["pw-record", "--rate", str(mediaw.RATE), "--channels", "1", "--format", "s16", "-"]
+        return ["pw-record"] + (["--target", device] if device else []) + [
+            "--rate", str(mediaw.RATE), "--channels", "1", "--format", "s16", "-"]
     return None
 
 
@@ -61,7 +64,17 @@ def level(samples):
 class MicCapture(mediaw.Capture):
     def __init__(self, which=shutil.which, popen=subprocess.Popen):
         super().__init__(which, popen)
+        self.which = which
+        self.device = ""
         self.command = mic_command(which)
+
+    def use(self, device):
+        """Listen to another microphone (a pactl source name, empty for the default one)."""
+        device = str(device or "")
+        if device != self.device:
+            self.stop()
+            self.device = device
+            self.command = mic_command(self.which, device)
 
     def level(self):
         with self.lock:
@@ -70,12 +83,12 @@ class MicCapture(mediaw.Capture):
         return level(samples) if fresh else {"rms": 0.0, "peak": 0.0}
 
 
-def mic_view(present, found):
-    """found: the default microphone from desktopwidgets.Audio (inputs), or None."""
+def mic_view(present, found, device=""):
+    """found: the microphones from desktopwidgets.Audio (inputs), or None; device: the chosen one or ""."""
     if not present:
         return {"available": False, "reason": "noCapture"}
     inputs = (found or {}).get("inputs")
-    mic = next((d for d in inputs or [] if d.get("default")), None)
+    mic = next((d for d in inputs or [] if (d.get("name") == device if device else d.get("default"))), None)
     if inputs is not None and mic is None:
         return {"available": False, "reason": "noMicrophone"}
     return {"available": True, "name": (mic or {}).get("description") or "",
@@ -260,6 +273,9 @@ def neighbours_view(rows, settings):
                         "known": bool(names.get(row["ip"].lower()) or names.get(row["mac"]))})
     if settings.get("onlineOnly"):
         devices = [d for d in devices if d["online"]]
+    hidden = {h.lower() for h in re.split(r"[\s,|]+", settings.get("hidden") or "") if h}
+    if hidden:
+        devices = [d for d in devices if d["ip"].lower() not in hidden and d["mac"].lower() not in hidden]
     devices.sort(key=lambda d: (not d["known"], ip_key(d["ip"])))
     return {"available": True, "devices": devices, "online": sum(d["online"] for d in devices),
             "count": len(devices)}

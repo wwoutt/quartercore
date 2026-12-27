@@ -1,6 +1,7 @@
 # Bridge between the OpenLinkHub API and the QML interface
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-12-27: own system values without OpenLinkHub (localsystem.py)
 #
 # Polls OpenLinkHub and exposes plain lists and maps to QML. Device pages call
 # the slots below; they send the same requests as the OpenLinkHub web UI.
@@ -11,13 +12,14 @@ from PySide6.QtGui import QDesktopServices
 from .api import ApiClient
 from .headset import TEMPLATES as HEADSET_TEMPLATES, headset_view
 from .keyboard import is_keyboard, keyboard_view
+from .mouse import TEMPLATES as MOUSE_TEMPLATES, mouse_view
 
 SYSTEM_INTERVAL_MS = 2000
 DEVICE_LIST_INTERVAL_MS = 15000
 
 # Device pages built into this app, by the OpenLinkHub web template they replace
 NATIVE_TEMPLATES = dict({"lsh.html": "linkhub", "psuhid.html": "psu", "xeneonedge.html": "xeneon"},
-                        **{t: "headset" for t in HEADSET_TEMPLATES})
+                        **{t: "headset" for t in HEADSET_TEMPLATES}, **{t: "mouse" for t in MOUSE_TEMPLATES})
 NO_LABEL = "Set Label"
 
 
@@ -152,6 +154,7 @@ class Backend(QObject):
         self._connected = False
         self._error = ""
         self._system = {}
+        self._local = None
         self._devices = []
         self._pages = {}
         self._active_serial = ""
@@ -180,7 +183,13 @@ class Backend(QObject):
 
     @Property("QVariantMap", notify=systemChanged)
     def system(self):
-        return self._system
+        return self._system if self._connected or self._local is None else self._local.values
+
+    def set_local(self, local):
+        """Values Quartercore reads itself (localsystem.py), for when OpenLinkHub isn't there."""
+        self._local = local
+        local.changed.connect(lambda: self._connected or self.systemChanged.emit())
+        self.connectedChanged.connect(self.systemChanged)
 
     @Property("QVariantList", notify=devicesChanged)
     def devices(self):
@@ -303,6 +312,8 @@ class Backend(QObject):
                 view = keyboard_view(device)
             elif page == "headset":
                 view = headset_view(device)
+            elif page == "mouse":
+                view = mouse_view(device)
             elif page == "xeneon":
                 view = xeneon_view(device)
             else:

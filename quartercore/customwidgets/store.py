@@ -13,6 +13,7 @@
 #              fixed commit so the reviewed code is the installed code
 # Nothing is updated automatically, and widgets that run code need an explicit
 # confirmation.
+# Modified by wwoutt, 2026-12-27: finds updates of installed widgets and installs them (updates.py)
 
 import hashlib
 import json
@@ -226,14 +227,23 @@ class Store:
         version = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
         return widget_id, contents, version, [], None
 
+    def newest_commit(self, full_name):
+        if not REPO_NAME.match(full_name or ""):
+            raise StoreError("invalid repository")
+        headers = self.github_headers()
+        repo = self.get_json("%s/repos/%s" % (self.github_api, full_name), headers)
+        branch = urllib.parse.quote(repo.get("default_branch") or "main")
+        commit = self.get_json("%s/repos/%s/commits/%s" % (self.github_api, full_name, branch), headers).get("sha", "")
+        if not COMMIT.match(commit or ""):
+            raise StoreError("invalid commit")
+        return commit
+
     def fetch_community(self, full_name, commit=None):
         if not REPO_NAME.match(full_name or ""):
             raise StoreError("invalid repository")
         headers = self.github_headers()
         if commit is None:
-            repo = self.get_json("%s/repos/%s" % (self.github_api, full_name), headers)
-            branch = urllib.parse.quote(repo.get("default_branch") or "main")
-            commit = self.get_json("%s/repos/%s/commits/%s" % (self.github_api, full_name, branch), headers).get("sha", "")
+            commit = self.newest_commit(full_name)
         if not COMMIT.match(commit or ""):
             raise StoreError("invalid commit")
 
@@ -333,6 +343,57 @@ class Store:
                 shutil.rmtree(temp, ignore_errors=True)
         self.on_change(widget_id)
         return {"id": widget_id, "skipped": skipped}
+
+    # Updates
+
+    def updates(self):
+        """The installed store widgets with a newer version. A repository that can't be read is skipped."""
+        try:
+            names = sorted(os.listdir(self.config_dir))
+        except OSError:
+            return []
+        records = {n: self.record(n) for n in names if WIDGET_ID.match(n)}
+        records = {n: r for n, r in records.items() if isinstance(r, dict)}
+        catalog = {}
+        if any(r.get("kind") == "catalog" for r in records.values()):
+            catalog = {e.get("id"): e for e in self.catalog_index() if isinstance(e, dict)}
+        community = self.settings().get("community")
+        found = []
+        for widget_id, record in records.items():
+            kind, ref = record.get("kind"), record.get("ref")
+            if kind == "catalog" and ref in catalog:
+                newest = hashlib.sha256(json.dumps(catalog[ref].get("files", {}), sort_keys=True).encode()).hexdigest()
+            elif kind == "community" and community:
+                try:
+                    newest = self.newest_commit(ref)
+                except StoreError:
+                    continue
+            else:
+                continue
+            if newest != record.get("version"):
+                found.append({"id": widget_id, "name": str(self.installed_manifest(widget_id).get("name") or widget_id),
+                              "kind": kind, "ref": ref})
+        return found
+
+    def installed_manifest(self, widget_id):
+        try:
+            with open(os.path.join(self.config_dir, widget_id, "widget.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return manifest if isinstance(manifest, dict) else {}
+
+    def update(self, widget_id):
+        """The newest version of an installed widget. Code 409: it runs code that must be read first,
+        always for the community, for a reviewed widget only when the installed version ran none."""
+        record = self.record(widget_id) if WIDGET_ID.match(widget_id or "") else None
+        if not record:
+            raise StoreError("widget not found", 404)
+        kind, ref = record.get("kind"), record.get("ref")
+        confirmed = kind == "catalog" and runs_code(self.installed_manifest(widget_id),
+                                                    os.listdir(os.path.join(self.config_dir, widget_id)))
+        commit = self.newest_commit(ref) if kind == "community" else None
+        return self.install(kind, ref, commit, confirmed)
 
     def uninstall(self, widget_id):
         if not WIDGET_ID.match(widget_id or ""):

@@ -9,6 +9,7 @@ import datetime
 import imaplib
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -192,7 +193,8 @@ class MailTest(unittest.TestCase):
         self.assertTrue(all("PEEK" in c[1] for c in imap.calls if c[0] == "fetch"))   # never marks read
         self.assertEqual(imap.calls[-1], ("logout",))
         view = n.mail_view(found, clock=lambda: found["mails"][0]["when"])
-        self.assertEqual(view["mails"][0]["time"], "10:00")
+        local = time.strftime("%H:%M", time.localtime(found["mails"][0]["when"]))    # any time zone
+        self.assertEqual(view["mails"][0]["time"], local)
 
     def test_errors(self):
         box = n.Mailbox(lambda host, port: FakeImap())

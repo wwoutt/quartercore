@@ -8,6 +8,7 @@
 //   reviewed, installed at the commit that was previewed
 // A widget that runs code shows its code first and needs a confirmation.
 // Nothing updates by itself.
+// Modified by wwoutt, 2026-12-27: opens on a widget whose update must be read first
 
 import QtQuick
 import QtQuick.Controls
@@ -36,7 +37,22 @@ Dialog {
         error = ""
         customWidgets.storeList(kind, query.text)
     }
-    onOpened: { preview = null; search() }
+    property bool reviewing: false
+    function review(kind, ref) {
+        reviewing = true
+        tabs.currentIndex = kind === "catalog" ? 0 : 1
+        open()
+        busy = true
+        error = ""
+        customWidgets.storePreview(kind, ref)
+    }
+    onAboutToShow: { preview = null; if (!reviewing) search() }
+    onClosed: reviewing = false
+    Connections {
+        target: appUpdates
+        // After "Update" in the list
+        function onChanged() { if (store.opened && store.preview === null && !store.reviewing && !appUpdates.busy) store.search() }
+    }
 
     Connections {
         target: customWidgets
@@ -153,7 +169,15 @@ Dialog {
                     Button {
                         text: modelData.update ? qsTr("Update") : modelData.installed ? qsTr("View") : qsTr("View and install")
                         enabled: !modelData.conflict
-                        onClicked: { store.busy = true; store.error = ""; customWidgets.storePreview(store.kind, modelData.ref) }
+                        onClicked: {
+                            if (modelData.update && appUpdates.widgets.some(w => w.id === modelData.id)) {
+                                appUpdates.updateWidget(modelData.id)
+                                return
+                            }
+                            store.busy = true
+                            store.error = ""
+                            customWidgets.storePreview(store.kind, modelData.ref)
+                        }
                     }
                     Button {
                         visible: !!modelData.installed

@@ -189,6 +189,13 @@ class Hs80Test(unittest.TestCase):
         self.assertEqual(headset.serial, SERIAL)
         self.assertEqual(headset.summary()["Template"], "hs80maxW.html")
 
+    def test_v2_uses_the_same_driver(self):
+        self.headset = hs80.Hs80(dict(INFO, product=10778, interface=3), self.store, self.dongle.open,
+                                 sleep=lambda s: None, temps=FakeTemps(), input_devices=object(), serial="X")
+        self.assertEqual(self.headset.summary(), {"Product": "HS80 MAX V2 WIRELESS", "Serial": "10779",
+                                                  "Template": "hs80maxV2W.html"})
+        self.assertEqual((hs80.DONGLES[10778][0], self.headset.headset_id), (3, 10779))
+
     def test_start_and_connect(self):
         headset = self.start()
         self.assertTrue(wait(lambda: (0x0D, 0x01, 0x02) in self.commands(hs80.HEADSET)))

@@ -32,13 +32,13 @@ EdgeCard {
                     RowLayout {
                         width: parent.width
                         Label { text: modelData.mountPoint; color: card.textColor; font.pixelSize: card.unit * 1.15; elide: Text.ElideMiddle; Layout.fillWidth: true }
-                        Label { visible: modelData.hasData; text: modelData.percent.toFixed(1) + " %"; color: card.textColor; font.pixelSize: card.unit * 1.15; font.bold: true }
+                        Label { visible: modelData.hasData; text: modelData.percent.toFixed(1) + " %"; color: modelData.full ? "#f87171" : card.textColor; font.pixelSize: card.unit * 1.15; font.bold: true }
                     }
                     Label { text: modelData.device; color: card.subTextColor; font.pixelSize: card.unit * 0.9 }
                     Rectangle {
                         visible: modelData.hasData
                         width: parent.width; height: 6; radius: 3; color: "#232b36"
-                        Rectangle { width: parent.width * Math.min(1, modelData.percent / 100); height: parent.height; radius: 3; color: card.accent }
+                        Rectangle { width: parent.width * Math.min(1, modelData.percent / 100); height: parent.height; radius: 3; color: modelData.full ? "#f87171" : card.accent }
                     }
                     Label {
                         visible: modelData.hasData

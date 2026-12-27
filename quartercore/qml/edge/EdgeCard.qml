@@ -1,6 +1,7 @@
 // The panel every XENEON EDGE widget sits in
 // Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 // License: GPL-3.0 or later
+// Modified by wwoutt, 2026-12-27: hide or place the title, own background and border
 
 import QtQuick
 import QtQuick.Controls
@@ -19,14 +20,18 @@ Rectangle {
     property alias title: heading.text
 
     radius: 14
-    color: "#11151b"
-    border.color: "#1f2630"
+    readonly property color cardColor: settings.cardColor || "#11151b"
+    color: Qt.rgba(cardColor.r, cardColor.g, cardColor.b, settings.cardOpacity === undefined ? 1
+                                                        : Math.max(0, Math.min(100, settings.cardOpacity)) / 100)
+    border.color: settings.cardBorder === false ? "transparent" : "#1f2630"
     clip: true
 
     Label {
         id: heading
-        visible: text !== ""
+        visible: text !== "" && !card.settings.hideTitle
         anchors { left: parent.left; top: parent.top; right: parent.right; margins: 14 }
+        horizontalAlignment: card.settings.titleAlign === "center" ? Text.AlignHCenter
+                           : card.settings.titleAlign === "right" ? Text.AlignRight : Text.AlignLeft
         color: card.subTextColor
         font.pixelSize: Math.min(22, Math.max(13, card.settings.subFontSize || card.unit * 1.1))
         font.bold: true

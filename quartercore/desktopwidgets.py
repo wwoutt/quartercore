@@ -168,11 +168,14 @@ def parse_wmctrl(text, active_line=None):
     return windows
 
 
-def windows_view(windows, kind, count=12):
+def windows_view(windows, kind, count=12, hide=()):
+    """hide: programs (lower case, the app name or its window title) to leave out."""
     if kind is None:
         return {"available": False, "reason": "noWindowManager"}
     if windows is None:
         return {"available": False, "reason": "loading"}
+    windows = [w for w in windows if str(w.get("app") or "").lower() not in hide
+               and str(w.get("title") or "").lower() not in hide]
     return {"available": True, "windows": [{"id": w["id"], "title": w.get("title") or w.get("app") or "?",
                                             "app": w.get("app") or "", "icon": w.get("icon") or "",
                                             "minimized": bool(w.get("minimized")), "active": bool(w.get("active"))}
@@ -229,10 +232,13 @@ def parse_wmctrl_desktops(text):
     return rows
 
 
-def desktops_view(found):
+def desktops_view(found, names=""):
+    """names: own names by position, "Work, Games, Music" (an empty one keeps the desktop's name)."""
     if found is None:
         return {"available": False}
-    return {"available": True, "desktops": found["desktops"]}
+    own = [n.strip() for n in str(names or "").split(",")]
+    return {"available": True, "desktops": [dict(d, name=own[i] if i < len(own) and own[i] else d["name"])
+                                            for i, d in enumerate(found["desktops"])]}
 
 
 # --- audio (81, 82, 83) ---
@@ -315,22 +321,46 @@ def stream(entry):
             "volume": _percent(entry.get("volume")), "mute": bool(entry.get("mute")), "corked": bool(entry.get("corked"))}
 
 
-def devices_view(found, show_inputs=False):
+def name_set(text):
+    """Names typed in a setting, separated by commas or new lines, in lower case."""
+    return {n.strip().lower() for n in re.split(r"[,\n]+", str(text or "")) if n.strip()}
+
+
+def parse_pick(text):
+    """A pick setting: one "name=Own name" (or just "name") per line, in {name: own name or ""}."""
+    out = {}
+    for line in str(text or "").splitlines():
+        name, _, label = line.partition("=")
+        if name.strip():
+            out[name.strip()] = label.strip()
+    return out
+
+
+def picked(rows, text):
+    """The rows a pick setting names, with their own names; all rows when it names none."""
+    chosen = parse_pick(text)
+    if not chosen:
+        return rows
+    return [dict(r, description=chosen[r["name"]] or r["description"]) for r in rows if r["name"] in chosen]
+
+
+def devices_view(found, show_inputs=False, outputs="", inputs=""):
     if found is None:
         return {"available": False}
-    rows = [dict(d, kind="output") for d in found["outputs"]]
+    rows = [dict(d, kind="output") for d in picked(found["outputs"], outputs)]
     if show_inputs:
-        rows += [dict(d, kind="input") for d in found.get("inputs") or []]
+        rows += [dict(d, kind="input") for d in picked(found.get("inputs") or [], inputs)]
     return {"available": True, "devices": rows}
 
 
-def streams_view(found):
+def streams_view(found, hide=""):
     if found is None:
         return {"available": False}
-    return {"available": True, "streams": found.get("streams") or []}
+    hidden = {n.lower() for n in parse_pick(hide)}
+    return {"available": True, "streams": [s for s in found.get("streams") or [] if s["app"].lower() not in hidden]}
 
 
-def outputs_view(found):
+def outputs_view(found, outputs=""):
     if found is None:
         return {"available": False}
-    return {"available": True, "outputs": found["outputs"]}
+    return {"available": True, "outputs": picked(found["outputs"], outputs)}

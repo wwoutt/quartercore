@@ -26,7 +26,8 @@ EdgeCard {
         visible: !!info.available
         anchors.fill: parent
         readonly property int count: (info.buttons || []).length
-        columns: Math.max(1, Math.min(count, Math.round(Math.sqrt(count * width / Math.max(1, height) / 1.8))))
+        columns: card.settings.columns > 0 ? Math.min(Math.max(1, count), card.settings.columns)
+                                            : Math.max(1, Math.min(count, Math.round(Math.sqrt(count * width / Math.max(1, height) / 1.8))))
         readonly property int rowCount: Math.max(1, Math.ceil(count / columns))
         spacing: 8
         Repeater {

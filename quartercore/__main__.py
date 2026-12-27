@@ -4,6 +4,8 @@
 # Modified by wwoutt, 2026-11-11: own HTML widgets (customwidgets/)
 # Modified by wwoutt, 2026-12-23: image://appicon for the app launcher widget
 # Modified by wwoutt, 2026-12-24: image://snapshot for the camera and doorbell widgets
+# Modified by wwoutt, 2026-12-27: updates of Quartercore and the store widgets (updates.py)
+# Modified by wwoutt, 2026-12-27: the kiosk on any screen, values without OpenLinkHub, warnings
 #
 # Usage: python3 -m quartercore [--url http://127.0.0.1:27003] [--minimized]
 #        [--screenshot file.png [--page serial|settings|profiles[:name]|lighting[:effect]]]   (grab the window and exit, for tests)
@@ -14,27 +16,33 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, QUrl
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
-from . import __version__, i18n
+from . import __version__, i18n, style, webviews
+from .alerts import Alerts
 from .backend import Backend
 from .customwidgets.manager import CustomWidgets
-from .edge import Edge, find_edge_screen
+from .edge import Edge
 from .edgeeditor import EdgeEditor
 from .headset import Headset
+from .mouse import Mouse
 from .homeassistant import HomeAssistant
+from .edgelayout import CELL
 from .keyboard import Keyboard
+from .kiosk import WINDOW, Kiosk
 from .homelabwidgets import make_snapshot_provider
 from .launchwidgets import make_icon_provider
 from .lighting import Lighting
+from .localsystem import LocalSystem
 from .profiles import Profiles
 from .settings import Settings
 from .tray import Tray
+from .updates import Updates, restart
 
 HERE = Path(__file__).resolve().parent
 INSTANCE = "quartercore-" + getpass.getuser()
@@ -74,16 +82,11 @@ def main():
 
     # The KDE style when it is installed (Plasma), otherwise Fusion
     if not os.environ.get("QT_QUICK_CONTROLS_STYLE"):
-        QQuickStyle.setStyle("org.kde.desktop")
+        QQuickStyle.setStyle(style.pick(style.import_folders()))
         QQuickStyle.setFallbackStyle("Fusion")
 
     # Own HTML widgets show in web views; QtWebEngine must start before the application
-    try:
-        from PySide6.QtWebEngineQuick import QtWebEngineQuick
-        QtWebEngineQuick.initialize()
-        web_views = True
-    except ImportError:
-        web_views = False
+    web_views = webviews.initialize()
 
     app = QApplication(sys.argv)
     app.setApplicationName("Quartercore")
@@ -104,6 +107,7 @@ def main():
     tray_available = QSystemTrayIcon.isSystemTrayAvailable() and not args.screenshot
 
     engine = QQmlApplicationEngine()
+    webviews.prepare(engine, web_views)
     engine.addImageProvider("appicon", make_icon_provider())
     engine.addImageProvider("snapshot", make_snapshot_provider())
     context = engine.rootContext()
@@ -117,6 +121,8 @@ def main():
     context.setContextProperty("keyboard", keyboard)
     headset = Headset(backend)
     context.setContextProperty("headset", headset)
+    mouse_device = Mouse(backend)
+    context.setContextProperty("mouseDevice", mouse_device)
     home_assistant = HomeAssistant(settings, app)
     context.setContextProperty("homeAssistant", home_assistant)
     edge = Edge(backend, home_assistant=home_assistant)
@@ -125,6 +131,16 @@ def main():
     context.setContextProperty("customWidgets", custom_widgets)
     edge_editor = EdgeEditor(backend, edge, custom_widgets=custom_widgets)
     context.setContextProperty("edgeEditor", edge_editor)
+    kiosk = Kiosk(settings, edge, app, parent=app)
+    context.setContextProperty("kiosk", kiosk)
+    # Overview, tray and warnings without OpenLinkHub
+    windows = []
+    local = LocalSystem(app, visible=lambda: not backend.connected and any(w.isVisible() for w in windows),
+                        wanted=lambda: settings.alerts or not backend.connected)
+    backend.set_local(local)
+    alerts = Alerts(settings, backend, local, parent=app)  # noqa: F841 (runs by itself)
+    updates = Updates(custom_widgets, settings, unsaved=lambda: edge_editor.dirty, parent=app)
+    context.setContextProperty("appUpdates", updates)
     context.setContextProperty("appVersion", __version__)
     context.setContextProperty("languages", [{"code": "system", "name": ""}]
                                + [{"code": k, "name": v} for k, v in i18n.LANGUAGES.items()])
@@ -133,6 +149,7 @@ def main():
     if not engine.rootObjects():
         return 1
     window = engine.rootObjects()[0]
+    windows.append(window)
 
     def show_window(toggle=False):
         if toggle and window.isVisible():
@@ -141,6 +158,15 @@ def main():
         window.show()
         window.raise_()
         window.requestActivate()
+
+    def restart_app():
+        restart(minimized=not window.isVisible())
+        app.quit()
+
+    updates.restartNeeded.connect(restart_app)
+    updates.reviewNeeded.connect(lambda: (window.setProperty("section", "edge"), show_window()))
+    if not args.screenshot:
+        updates.start()
 
     def apply_language():
         code = i18n.resolve(settings.language)
@@ -167,18 +193,15 @@ def main():
         server.listen(INSTANCE)
         server.newConnection.connect(lambda: (server.nextPendingConnection().close(), show_window()))
 
-    # The native XENEON EDGE kiosk, made when it is first turned on
+    # The native kiosk, made when it is first turned on
     edge_window = []
     edge_component = []
-
-    def edge_screen():
-        screen = find_edge_screen(app.screens())
-        edge.set_screen_name(screen.name() if screen else "")
-        return screen
+    placed = []         # where the kiosk is now, so other settings don't move it again
 
     def update_edge():
-        screen = edge_screen()
-        wanted = settings.edgeKiosk and screen is not None and not args.screenshot
+        screen = kiosk.screen()
+        edge.set_screen_name(screen.name() if screen else "")
+        wanted = settings.edgeKiosk and (screen is not None or kiosk.windowed) and not args.screenshot
         if wanted and not edge_window:
             created = create_window(engine, context, HERE / "qml" / "EdgeWindow.qml", edge_component)
             if created is None:
@@ -187,12 +210,25 @@ def main():
         if not edge_window:
             return
         win = edge_window[0]
-        if wanted:
+        if not wanted:
+            win.hide()
+            return
+        place = WINDOW if screen is None else screen.name()
+        if win.isVisible() and placed == [place]:
+            return
+        if win.isVisible():
+            win.hide()
+        placed[:] = [place]
+        if screen is None:
+            win.setFlags(Qt.WindowType.Window)
+            win.setMinimumSize(QSize(320, 180))
+            win.resize(1280, max(180, round(1280 * edge.rows * CELL[1] / (edge.columns * CELL[0]))))
+            win.showNormal()
+        else:
+            win.setFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
             win.setScreen(screen)
             win.setGeometry(screen.geometry())
             win.showFullScreen()
-        else:
-            win.hide()
 
     settings.changed.connect(update_edge)
     app.screenAdded.connect(lambda _s: update_edge())
@@ -200,6 +236,7 @@ def main():
     update_edge()
 
     backend.start()
+    local.start()
     if not (args.minimized and tray_available):
         show_window()
 

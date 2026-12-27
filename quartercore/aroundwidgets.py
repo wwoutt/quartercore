@@ -262,8 +262,11 @@ def departures_view(settings, found, now=None):
         return {"available": False, "reason": "offline"}
     now = time.time() if now is None else now
     only = settings.get("only") or "all"
+    lines = {n.lower() for n in re.split(r"[\s,]+", settings.get("lines") or "") if n}
+    towards = (settings.get("towards") or "").strip().lower()
     rows = [d for d in found.get("departures") or [] if d["time"] > now - 30
-            and (only == "all" or (only == "train") == (d["mode"] in TRAINS))]
+            and (only == "all" or (only == "train") == (d["mode"] in TRAINS))
+            and (not lines or d["line"].lower() in lines) and (not towards or towards in d["to"].lower())]
     rows.sort(key=lambda d: d["time"])
     count = max(1, min(12, int(settings.get("count") or 6)))
     return {"available": True, "stop": found.get("stopName") or "", "departures": rows[:count],

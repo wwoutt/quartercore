@@ -2,6 +2,7 @@
 // Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 // License: GPL-3.0 or later
 // Modified by wwoutt, 2026-11-11: shows the widget in a sandboxed web view instead of a placeholder
+// Modified by wwoutt, 2026-12-27: a badge when the store has a newer version
 //
 // The page (customwidgets/frame.html) shows widget.html in a sandboxed iframe
 // without network access. The view may only show the widget server's pages:
@@ -48,6 +49,15 @@ EdgeCard {
         onNewWindowRequested: request => {}
         onContextMenuRequested: request => request.accepted = true
         onFeaturePermissionRequested: (origin, feature) => grantFeaturePermission(origin, feature, false)
+    }
+
+    UpdateBadge {
+        visible: card.known && appUpdates.widgets.some(w => w.id === card.widget.custom)
+        anchors { right: parent.right; top: parent.top }
+        maximumWidth: parent.width
+        z: 1
+        text: qsTr("Update")
+        onPressed: appUpdates.updateWidget(card.widget.custom)
     }
 
     Label {

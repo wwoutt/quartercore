@@ -1,0 +1,9 @@
+# Empty stand-ins for the types of QtWebEngine that Quartercore uses
+# Author: wwoutt (2026-12-27), written by Claude (Anthropic)
+# License: GPL-3.0 or later
+#
+# Only on the import path when QtWebEngine is not installed (see webviews.py): the
+# window imports it, so without these it would not open at all.
+module QtWebEngine
+WebEngineProfile 1.0 WebEngineProfile.qml
+WebEngineView 1.0 WebEngineView.qml

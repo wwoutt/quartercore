@@ -1,4 +1,4 @@
-# HS80 MAX WIRELESS headset and its USB dongle
+# HS80 MAX WIRELESS headset (and the V2, not tested on a real one) and its USB dongle
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 #
@@ -31,7 +31,10 @@ from .xeneon import usb_serial
 
 VENDOR = 0x1B1C
 # Dongle product id -> (interface, headset product id, fixed headset serial or None)
-DONGLES = {0x0A97: (4, 2710, None), 10767: (4, 10766, "10766"), 10764: (3, 10763, "10763")}
+DONGLES = {0x0A97: (4, 2710, None), 10767: (4, 10766, "10766"), 10764: (3, 10763, "10763"),
+           10778: (3, 10779, "10779")}
+# The V2 speaks the same protocol (upstream hs80maxV2W.go differs from hs80maxW.go only in its names)
+V2_DONGLES = {10778}
 
 DONGLE, HEADSET = 0x08, 0x09
 SOFTWARE_MODE = (0x01, 0x03, 0x00, 0x02)
@@ -146,7 +149,8 @@ class Hs80:
         interface, self.headset_id, fixed = DONGLES[info["product"]]
         self.dongle_serial = serial or usb_serial(info["usbPath"]) or hid.serial_for(info["usbPath"])
         self.serial = fixed or self.dongle_serial + "W"
-        self.product = "HS80 MAX WIRELESS"
+        self.product = "HS80 MAX V2 WIRELESS" if info["product"] in V2_DONGLES else "HS80 MAX WIRELESS"
+        self.key = "hs80maxV2W" if info["product"] in V2_DONGLES else "hs80maxW"      # OpenLinkHub's name
         self.lock = threading.RLock()
         self.device = None
         self.listener = None
@@ -205,7 +209,7 @@ class Hs80:
                 profiles[key] = data
         active = next((p for p in profiles.values() if p.get("Active")), {})
         hashed = active.get("KeyAssignmentHash") or ""
-        buttons = read_openlinkhub(database / "key-assignments" / ("%s.json" % (hashed or "hs80maxW")))
+        buttons = read_openlinkhub(database / "key-assignments" / ("%s.json" % (hashed or self.key)))
         if isinstance(buttons, dict):
             buttons = {k: {f: b.get(f) for f in ("name", "default", "actionType", "actionCommand",
                                                  "actionHold", "onRelease")} for k, b in buttons.items()}
@@ -662,7 +666,7 @@ class Hs80:
         return None
 
     def summary(self):
-        return {"Product": self.product, "Serial": self.serial, "Template": "hs80maxW.html"}
+        return {"Product": self.product, "Serial": self.serial, "Template": self.key + ".html"}
 
     def battery_info(self):
         return {"Device": self.product, "Level": self.battery} if self.connected else None
@@ -671,7 +675,7 @@ class Hs80:
         self._ensure()
         profiles = copy.deepcopy(self.profiles)
         return {"serial": self.serial, "product": self.product, "firmware": self.firmware,
-                "Template": "hs80maxW.html", "Connected": self.connected, "BatteryLevel": self.battery,
+                "Template": self.key + ".html", "Connected": self.connected, "BatteryLevel": self.battery,
                 "userProfiles": profiles, "profileOrder": sorted(profiles),
                 "DeviceProfile": profiles[self.active_name], "RGBModes": RGB_MODES,
                 "SleepModes": {str(k): v for k, v in SLEEP_MODES.items()},

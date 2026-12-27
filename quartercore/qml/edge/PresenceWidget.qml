@@ -35,7 +35,7 @@ EdgeCard {
                         border.width: 3
                         Label {
                             anchors.centerIn: parent
-                            visible: !modelData.picture
+                            visible: !modelData.picture || !!card.settings.hidePictures
                             text: modelData.initial
                             color: card.textColor
                             font.pixelSize: flow.side * 0.4
@@ -43,7 +43,7 @@ EdgeCard {
                         }
                     }
                     Image {
-                        visible: !!modelData.picture
+                        visible: !!modelData.picture && !card.settings.hidePictures
                         anchors.fill: parent
                         anchors.margins: 4
                         source: modelData.picture ? "image://snapshot/" + modelData.picture : ""

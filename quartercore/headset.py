@@ -1,16 +1,33 @@
-# Headsets (tested on the HS80 MAX WIRELESS): lighting, equalizer, sidetone, sleep, buttons
+# Headsets (tested on the HS80 MAX WIRELESS): lighting, equalizer, sidetone, noise cancelling, sleep, buttons
 # Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 # License: GPL-3.0 or later
 #
 # Requests copied from upstream static/js/headset.js and overview.js (user
 # profiles, brightness, RGB profile); the server checks are in
 # src/server/requests/requests.go.
+# Modified by wwoutt, 2026-12-27: all headsets of OpenLinkHub, each with the settings it has
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Slot
 
-from .keyboard import hex_to_rgb, key_list, options, to_hex
+from .devicepage import DevicePage, button_types, button_view, named, profile_order, sorted_ids
+from .keyboard import hex_to_rgb, options, to_hex
 
-TEMPLATES = {"hs80maxW.html"}
+# What each headset can do, by its web page. The device data can't tell: some
+# drivers list choices (sidetone, mic LED) that they have no function for.
+LIGHT, MIC_LED, SIDETONE, SLEEP, BATTERY = "light", "micLed", "sidetone", "sleep", "battery"
+TEMPLATES = {
+    "hs80maxW.html": {LIGHT, MIC_LED, SIDETONE, SLEEP, BATTERY},
+    "hs80maxV2W.html": {LIGHT, MIC_LED, SIDETONE, SLEEP, BATTERY},
+    "hs80rgb.html": {LIGHT},                                    # USB cable only
+    "hs80rgbW.html": {LIGHT, MIC_LED, SLEEP, BATTERY},
+    "hs55W.html": {SIDETONE, SLEEP, BATTERY},                   # no LEDs
+    "virtuosoW.html": {LIGHT, MIC_LED, SLEEP, BATTERY},
+    "virtuosoSEW.html": {LIGHT, MIC_LED, SLEEP, BATTERY},
+    "virtuosorgbXTW.html": {LIGHT, MIC_LED, SIDETONE, SLEEP, BATTERY},
+    "virtuosomaxW.html": {LIGHT, MIC_LED, SIDETONE, SLEEP, BATTERY},
+    "voideliteW.html": {LIGHT, SIDETONE, BATTERY},
+    "voidV2W.html": {LIGHT, SIDETONE, SLEEP, BATTERY},
+}
 EQ_MIN, EQ_MAX = -12, 12
 
 
@@ -22,66 +39,52 @@ def N_(text):
 # Names OpenLinkHub gives the sleep modes and switches, shown translated
 SLEEP_NAMES = {0: N_("Off"), 1: N_("1 minute"), 5: N_("5 minutes"), 10: N_("10 minutes"),
                15: N_("15 minutes"), 30: N_("30 minutes"), 60: N_("1 hour")}
-# Assignment types of the HS80 MAX WIRELESS (KeyAssignmentTypes)
-BUTTON_TYPES = {0: N_("None"), 1: N_("Media keys"), 3: N_("Keyboard"), 9: N_("Mouse"),
-                10: N_("Macro"), 11: N_("Profile switch")}
-
-
-def sorted_ids(mapping):
-    return sorted((int(k), v) for k, v in (mapping or {}).items())
+# Noise cancelling and the wheels of the VIRTUOSO MAX
+NOISE_NAMES = {0: N_("Off"), 1: N_("On"), 2: N_("Transparency")}
+WHEEL_NAMES = {1: N_("System volume"), 2: N_("Bluetooth volume")}
 
 
 def headset_view(device):
+    can = TEMPLATES.get(device.get("Template") or "", set())
     profile = device.get("DeviceProfile") or {}
     user_profiles = device.get("userProfiles") or {}
-    order = [p for p in device.get("profileOrder") or [] if p in user_profiles]
-    order += sorted(p for p in user_profiles if p not in order)
-    buttons = []
-    for key_id, b in sorted_ids(device.get("KeyAssignment")):
-        buttons.append({
-            "keyId": key_id, "name": b.get("name") or "",
-            "enabled": bool(b.get("default")), "pressAndHold": bool(b.get("actionHold")),
-            "onRelease": bool(b.get("onRelease")), "type": int(b.get("actionType") or 0),
-            "value": int(b.get("actionCommand") or 0),
-        })
     return {
         "serial": device.get("serial") or "",
         "product": device.get("product") or "",
         "firmware": device.get("firmware") or "",
-        "connected": bool(device.get("Connected")),
+        # The wired HS80 RGB has no such field: it is there as long as it is plugged in
+        "connected": bool(device.get("Connected", True)),
+        "hasBattery": BATTERY in can,
+        "hasLighting": LIGHT in can,
         "drivenBy": device.get("DrivenBy") or "OpenLinkHub",
         "battery": int(device.get("BatteryLevel") or 0),
         "userProfile": next((k for k, v in user_profiles.items() if v.get("Active")), ""),
-        "userProfiles": order,
+        "userProfiles": profile_order(device),
         "brightness": int(profile.get("BrightnessSlider") or 0),
         "rgbModes": list(device.get("RGBModes") or []),
         "rgbMode": profile.get("RGBProfile") or "",
         "zones": [{"id": k, "name": z.get("Name") or "", "color": to_hex(z.get("Color"))}
                   for k, z in sorted_ids(profile.get("ZoneColors"))],
         "sleepModes": [{"value": o["value"], "name": SLEEP_NAMES.get(o["value"], o["name"])}
-                       for o in options(device.get("SleepModes"))],
+                       for o in options(device.get("SleepModes"))]
+                      # On the USB cable a wireless headset doesn't go to sleep
+                      if SLEEP in can and not device.get("Usb") else [],
         "sleepMode": int(profile.get("SleepMode") or 0),
-        "hasMicLed": bool(device.get("MuteIndicators")),
+        "hasMicLed": MIC_LED in can,
         "micLedOff": bool(profile.get("DisableMicIndicator")),
-        "hasSidetone": bool(device.get("SideToneModes")),
+        "hasSidetone": SIDETONE in can,
         "sidetone": bool(profile.get("SideTone")),
         "sidetoneValue": int(profile.get("SideToneValue") or 0),
+        "noiseModes": named(device.get("NoiseCancellations"), NOISE_NAMES) if "NoiseCancellation" in profile else [],
+        "noiseMode": int(profile.get("NoiseCancellation") or 0),
+        "wheelOptions": named(device.get("WheelOptions"), WHEEL_NAMES),
+        "wheels": [{"id": 1, "name": N_("Left wheel"), "value": int(profile.get("LeftWheel") or 1)},
+                   {"id": 2, "name": N_("Right wheel"), "value": int(profile.get("RightWheel") or 1)}]
+                  if device.get("WheelOptions") else [],
         "equalizer": [{"id": k, "name": e.get("Name") or "", "value": int(round(float(e.get("Value") or 0)))}
                       for k, e in sorted_ids(profile.get("Equalizers"))],
-        "buttons": buttons,
-        "buttonTypes": [{"value": k, "name": BUTTON_TYPES.get(k, v)}
-                        for k, v in sorted_ids(device.get("KeyAssignmentTypes"))],
-    }
-
-
-def button_body(serial, key_id, form):
-    """POST /api/headset/updateKeyAssignment, as .saveKeyAssignment in headset.js sends it."""
-    return {
-        "deviceId": serial, "keyIndex": int(key_id),
-        "enabled": bool(form.get("enabled")), "pressAndHold": bool(form.get("pressAndHold")),
-        "keyAssignmentType": int(form.get("type") or 0),
-        "keyAssignmentValue": int(form.get("value") or 0),
-        "onRelease": bool(form.get("onRelease")),
+        "buttons": button_view(device),
+        "buttonTypes": button_types(device),
     }
 
 
@@ -91,64 +94,10 @@ def equalizer_body(serial, bands):
             "equalizers": {str(int(k)): max(EQ_MIN, min(EQ_MAX, int(v))) for k, v in bands.items()}}
 
 
-class Headset(QObject):
+class Headset(DevicePage):
     """Changes for the open headset page; the data comes from backend.active."""
-    valuesChanged = Signal()
-
-    def __init__(self, backend, parent=None):
-        super().__init__(parent or backend)
-        self.backend = backend
-        self._loaded_for = ""
-        self._values = {}
-        backend.activeChanged.connect(self._active_changed)
-
-    @Property("QVariantMap", notify=valuesChanged)
-    def buttonValues(self):
-        """Choices for a button assignment by type: media keys, keys, mouse buttons, macros."""
-        return self._values
-
-    def _active_changed(self):
-        serial = self.serial
-        if serial == self._loaded_for:
-            return
-        self._loaded_for = serial
-        self._values = {}
-        self.valuesChanged.emit()
-        if not serial:
-            return
-        for kind, path in (("1", "/api/input/media"), ("3", "/api/input/keyboard"), ("9", "/api/input/mouse")):
-            self.backend.api.get(path, self._store(kind, serial, key_list))
-        self.backend.api.get("/api/macro/", self._store("10", serial, lambda d: [
-            {"value": int(m.get("id", k)), "name": m.get("name") or ""}
-            for k, m in sorted((d or {}).items(), key=lambda kv: int(kv[0]))]))
-
-    def _store(self, kind, serial, convert):
-        def done(ok, data, error):
-            if ok and serial == self._loaded_for:
-                self._values = dict(self._values, **{kind: convert(data.get("data"))})
-                self.valuesChanged.emit()
-        return done
-
-    @property
-    def serial(self):
-        active = self.backend.active
-        return active.get("serial", "") if active.get("page") == "headset" else ""
-
-    def _send(self, path, body, method="post"):
-        if self.serial:
-            self.backend._change(path, dict({"deviceId": self.serial}, **body), method)
-
-    def _problem(self, text):
-        self.backend.notify.emit(self.tr(text), False)
-
-    @Slot(str)
-    def setRgbMode(self, mode):
-        # The web page sends channel 0 with the profile (value "0;<mode>")
-        self._send("/api/color", {"channelId": 0, "profile": mode})
-
-    @Slot(int)
-    def setBrightness(self, value):
-        self._send("/api/brightness/gradual", {"brightness": max(0, min(100, int(value)))})
+    page = "headset"
+    button_path = "/api/headset/updateKeyAssignment"
 
     @Slot("QVariantMap")
     def setZoneColors(self, colors):
@@ -178,6 +127,16 @@ class Headset(QObject):
             return
         self._send("/api/headset/sidetoneValue", {"sideToneValue": int(value)})
 
+    @Slot(int)
+    def setNoiseMode(self, mode):
+        # OpenLinkHub refuses it while sidetone is on, and the other way round
+        self._send("/api/headset/anc", {"noiseCancellation": int(mode)})
+
+    @Slot(int, int)
+    def setWheel(self, wheel, option):
+        if wheel in (1, 2) and option in (1, 2):
+            self._send("/api/headset/wheelOption", {"wheelId": int(wheel), "wheelOption": int(option)})
+
     @Slot("QVariantMap")
     def setEqualizer(self, bands):
         current = {str(b["id"]): b["value"] for b in self.backend.active.get("equalizer", [])}
@@ -188,35 +147,3 @@ class Headset(QObject):
     @Slot()
     def resetEqualizer(self):
         self.setEqualizer({str(b["id"]): 0 for b in self.backend.active.get("equalizer", [])})
-
-    @Slot(int, "QVariantMap")
-    def setButton(self, key_id, form):
-        if form.get("onRelease") and form.get("pressAndHold"):
-            self._problem(N_("Press and hold doesn't work together with \"on release\""))
-            return
-        if self.serial:
-            self.backend._change("/api/headset/updateKeyAssignment", button_body(self.serial, key_id, form))
-
-    # --- user profiles ---
-
-    @Slot(str)
-    def setUserProfile(self, name):
-        self._send("/api/userProfile/change", {"userProfileName": name})
-
-    @Slot(str)
-    def saveUserProfile(self, name):
-        name = name.strip()
-        if len(name) < 3:
-            self._problem(N_("A profile name needs at least 3 characters"))
-            return
-        if not name.isascii() or not name.isalnum():
-            self._problem(N_("Use only letters and digits"))
-            return
-        self._send("/api/userProfile", {"userProfileName": name}, "put")
-
-    @Slot(str)
-    def deleteUserProfile(self, name):
-        if name == "default":
-            self._problem(N_("The default profile can't be deleted"))
-            return
-        self._send("/api/userProfile/delete", {"userProfileName": name}, "delete")

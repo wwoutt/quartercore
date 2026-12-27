@@ -133,11 +133,11 @@ class WidgetDataTest(unittest.TestCase):
 
     def test_battery_and_media(self):
         systray = {"battery": {"B": {"Device": "Mouse", "Level": 120}, "A": {"Device": "Headset", "Level": 50}}}
-        self.assertEqual(e.battery_rows(systray, {}), [{"name": "Headset", "level": 50, "charging": False},
-                                                       {"name": "Mouse", "level": 100, "charging": False}])
+        self.assertEqual(e.battery_rows(systray, {}), [{"name": "Headset", "level": 50, "charging": False, "low": False},
+                                                       {"name": "Mouse", "level": 100, "charging": False, "low": False}])
         self.assertEqual(e.battery_rows(systray, {"batteryDevice": "B"})[0]["name"], "Mouse")
         others = {"razer:PM1": {"Device": "Razer Naga V2 Pro", "Level": 80, "Charging": True}}
-        self.assertEqual(e.battery_rows(systray, {}, others)[-1], {"name": "Razer Naga V2 Pro", "level": 80, "charging": True})
+        self.assertEqual(e.battery_rows(systray, {}, others)[-1], {"name": "Razer Naga V2 Pro", "level": 80, "charging": True, "low": False})
         self.assertEqual(len(e.battery_rows(systray, {"batteryDevice": "razer:PM1"}, others)), 1)
         m = e.media_view({"title": "T", "artists": ["A", "B"], "position": 65, "length": 130})
         self.assertEqual((m["artist"], m["position"], m["progress"]), ("A, B", "1:05", 0.5))
@@ -786,7 +786,10 @@ class EdgeTest(unittest.TestCase):
         calls = []
 
         class Mic:
-            present, running = True, False
+            present, running, device = True, False, ""
+
+            def use(self, device):
+                self.device = device
 
             def start(self):
                 self.running = True
@@ -1098,7 +1101,7 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(json.loads(self.path.read_text())["items"][0]["x"], 2)
 
     def test_add_hide_remove(self):
-        self.assertEqual([w["id"] for w in self.editor.available][:3], [10, 11, 12])
+        self.assertEqual([(w["id"], w["count"]) for w in self.editor.available][8:11], [(9, 1), (10, 0), (11, 0)])
         # The default layout fills the grid: a new widget comes in hidden
         self.editor.add(13)
         self.assertTrue(self.item("widget:13")["hidden"])
@@ -1115,7 +1118,7 @@ class EditorTest(unittest.TestCase):
         self.editor.save()
         self.assertNotIn("widget:15", {i["key"] for i in self.edge.items})
         self.editor.remove("widget:15")
-        self.assertIn(15, [w["id"] for w in self.editor.available])
+        self.assertEqual([w["count"] for w in self.editor.available if w["id"] == 15], [0])
 
     def test_settings_are_checked(self):
         self.editor.setSetting("widget:6", "max", 5000)                   # CPU temperature scale up to 1000

@@ -164,7 +164,7 @@ Flickable {
         }
 
         Label {
-            text: qsTr("XENEON EDGE")
+            text: qsTr("Kiosk")
             font.pixelSize: 18
             Layout.leftMargin: 24
             Layout.topMargin: 8
@@ -180,18 +180,106 @@ Flickable {
                 spacing: 6
 
                 Switch {
-                    text: qsTr("Show the native kiosk fullscreen on the XENEON EDGE")
+                    text: qsTr("Show the kiosk with your widgets")
                     checked: settings.edgeKiosk
                     onToggled: settings.edgeKiosk = checked
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Screen") }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        textRole: "name"
+                        valueRole: "value"
+                        model: kiosk.screens
+                        currentIndex: kiosk.screens.findIndex(s => s.value === settings.kioskScreen)
+                        onActivated: settings.kioskScreen = currentValue
+                    }
+                    Label { text: qsTr("Zoom"); visible: !kiosk.windowed }
+                    SpinBox {
+                        visible: !kiosk.windowed
+                        from: 50; to: 300; stepSize: 10
+                        value: settings.kioskZoom
+                        textFromValue: v => v + " %"
+                        valueFromText: t => parseInt(t)
+                        onValueModified: settings.kioskZoom = value
+                    }
+                }
+                Label {
+                    visible: !kiosk.onEdge && !kiosk.windowed
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    opacity: 0.7
+                    text: qsTr("The kiosk fills the whole screen. Escape or the tray icon turns it off.")
                 }
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     opacity: 0.7
-                    text: (edge.screenName ? qsTr("Screen: %1.").arg(edge.screenName)
-                                           : qsTr("No 2560 × 720 screen found."))
-                          + " " + qsTr("It uses the layout of the XENEON EDGE layout editor. Turn off the web kiosk of the fork first (systemctl --user disable --now openlinkhub-xeneon-kiosk), so the two don't overlap.")
+                    text: kiosk.status
                 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Switch {
+                        text: qsTr("Darker at night, from")
+                        checked: settings.nightMode
+                        onToggled: settings.nightMode = checked
+                    }
+                    TimeField { value: settings.nightFrom; enabled: settings.nightMode; onPicked: value => settings.nightFrom = value }
+                    Label { text: qsTr("to") }
+                    TimeField { value: settings.nightTo; enabled: settings.nightMode; onPicked: value => settings.nightTo = value }
+                    Label { text: qsTr("Brightness") }
+                    SpinBox {
+                        enabled: settings.nightMode
+                        from: 0; to: 90; stepSize: 5
+                        value: settings.nightBrightness
+                        textFromValue: v => v === 0 ? qsTr("Black") : v + " %"
+                        valueFromText: t => parseInt(t) || 0
+                        onValueModified: settings.nightBrightness = value
+                    }
+                }
+                Label {
+                    visible: settings.nightMode
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    opacity: 0.7
+                    text: qsTr("A touch makes the kiosk bright for a minute.")
+                }
+            }
+        }
+
+        Label {
+            text: qsTr("Warnings")
+            font.pixelSize: 18
+            Layout.leftMargin: 24
+            Layout.topMargin: 8
+        }
+
+        Frame {
+            Layout.fillWidth: true
+            Layout.leftMargin: 24
+            Layout.rightMargin: 24
+
+            GridLayout {
+                anchors.fill: parent
+                columns: 4
+                columnSpacing: 16
+
+                Switch {
+                    Layout.columnSpan: 4
+                    text: qsTr("Warn me on the desktop (0 turns one off)")
+                    checked: settings.alerts
+                    onToggled: settings.alerts = checked
+                }
+                Label { text: qsTr("CPU from (°C)") }
+                SpinBox { from: 0; to: 120; enabled: settings.alerts; value: settings.alertCpu; onValueModified: settings.alertCpu = value }
+                Label { text: qsTr("GPU from (°C)") }
+                SpinBox { from: 0; to: 120; enabled: settings.alerts; value: settings.alertGpu; onValueModified: settings.alertGpu = value }
+                Label { text: qsTr("Disk full from (%)") }
+                SpinBox { from: 0; to: 100; enabled: settings.alerts; value: settings.alertDisk; onValueModified: settings.alertDisk = value }
+                Label { text: qsTr("Battery at or below (%)") }
+                SpinBox { from: 0; to: 100; enabled: settings.alerts; value: settings.alertBattery; onValueModified: settings.alertBattery = value }
             }
         }
 
@@ -212,6 +300,27 @@ Flickable {
                 spacing: 6
 
                 Label { text: "Quartercore " + appVersion; font.bold: true }
+                Switch {
+                    text: qsTr("Look for updates of Quartercore and the store widgets")
+                    checked: settings.checkUpdates
+                    onToggled: settings.checkUpdates = checked
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Button {
+                        text: qsTr("Look now")
+                        enabled: !appUpdates.checking && !appUpdates.busy
+                        onClicked: appUpdates.check()
+                    }
+                    UpdateButton {}
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        opacity: 0.8
+                        text: appUpdates.checking ? qsTr("Looking…") : appUpdates.error
+                    }
+                }
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
