@@ -3,6 +3,101 @@
 What changed in each release of Quartercore. Download a release from the
 [releases page](https://github.com/wwoutt/quartercore/releases).
 
+## 0.40.0 (2026-12-27)
+
+The kiosk, for every computer:
+
+- **Any screen**: the kiosk can go to any connected screen or be a normal window
+  (Settings, Kiosk), with a zoom. "Fit to this screen" gives the grid the number of
+  cells that suits the screen; widgets that don't fit go to a new page.
+- **Pages**: swipe between them or tap the name at the bottom. A page can show by
+  itself while a Steam game runs or between two times of the day.
+- **The same widget more than once**, for example the weather in two cities. Some
+  kinds share one source (the editor says so).
+- **Night mode**: darker or black between two times; a touch makes it bright for a
+  minute.
+- **Undo and redo**, step by step (Ctrl+Z), and a search field for adding widgets.
+- **Backups**: the last 10 saved layouts can be put back. Export a layout for
+  yourself, or to share: then without texts, addresses, places, devices and passwords.
+- The layout file and its backups are now only readable by you, because widget
+  settings can hold passwords.
+
+The rest:
+
+- **Without OpenLinkHub** the overview and the tray show the temperatures, load and
+  memory Quartercore reads itself.
+- **Warnings on the desktop** (off until you turn them on) for a hot CPU or GPU, a
+  full disk and an almost empty battery.
+- **German and French.** Written by an AI, not checked by native speakers;
+  corrections are welcome.
+- **Fixed**: with English as language the window froze when a page was opened from
+  the tray menu.
+- **Fixed**: the window did not open on a desktop without KDE's Qt style, or without
+  QtWebEngine. It now uses Qt's Fusion style, and only the own HTML widgets and web
+  pages need QtWebEngine.
+- The tests run on GitHub for every change.
+
+## 0.39.0 (2026-12-27, released together with 0.40.0)
+
+More settings for the kiosk widgets:
+
+- **Every widget**: hide the title or put it in the middle or on the right, pick the
+  background colour, make the background see-through, and turn the border off.
+- **Audio output, device volume**: tick the outputs and microphones to show and give
+  them an own name (none ticked shows all, like before).
+- **Program volume**: hide programs, such as the system sounds.
+- **Microphone, microphone level**: pick the microphone instead of the default one.
+- **CPU and GPU temperature and load, device temperature and RPM**: own yellow and red
+  levels.
+- **Storage**: several file systems at once with own names, red from a fill level.
+- **GPU details, system info**: tick the lines to show.
+- **Date and time, world clocks**: 12 or 24 hours, seconds, and the date format.
+- **Calendar**: week numbers.
+- **Media player**: pick the player to show (Spotify, Firefox, …), even when it is paused.
+- **Battery status**: several devices at once with own names, red from an own level.
+- **Disk activity**: tick the disks to show, with own names.
+- **Containers**: only the running ones.
+- **Network devices**: hide devices by IP or MAC address.
+- **News**: up to five feeds mixed, newest first, with the name of each feed.
+- **Departures**: only some lines, and only towards a direction.
+- **Memory**: red from a fill level.
+- **Top processes, window switcher**: hide programs; **system log errors**: leave
+  programs out.
+- **Tasks**: hide finished tasks. **Parcels**: hide delivered ones.
+- **Photos**: fill the widget (the photo is cropped) instead of fitting it.
+- **Steam friends**: all, online, or only friends in a game.
+- **Wishlist deals**: a highest price.
+- **Shortcut buttons, app launcher, audio output**: a fixed number of columns; the
+  launcher can hide the names.
+- **Virtual desktops**: own names. **Who is home**: hide the pictures.
+- **Sun and moon**: only the sun or only the moon.
+
+**Updates with one button.** Quartercore looks on GitHub for a newer version of itself
+and of the widgets from the store, shortly after the start and every six hours (a switch
+in the settings turns it off). When there is one:
+
+- a button in the main window and the layout editor updates everything at once: first the
+  store widgets, then Quartercore with all built-in widgets, which then starts again. When
+  installing fails, the old version is put back;
+- on the kiosk, a store widget with an update gets its own badge, and there is a button for
+  a new Quartercore;
+- nothing is installed before you press a button. A community widget that runs code opens
+  in the store first, so you can read the new code.
+
+**All headsets have their own page.** HS55 WIRELESS, HS80 RGB (wired and wireless), HS80 MAX V2,
+VIRTUOSO, VIRTUOSO SE, VIRTUOSO XT, VIRTUOSO MAX, VOID ELITE and VOID V2 no longer open the web
+interface. Each page shows only what that headset has; the VIRTUOSO MAX gets noise cancelling and
+its two wheels. quartercore-core can also drive the HS80 MAX V2 itself (same protocol as the HS80
+MAX). Only the HS80 MAX WIRELESS is tested on a real headset: reports about the others are welcome.
+
+**All mice have their own page.** DARK CORE, DARKSTAR, GLAIVE, HARPOON, IRONCLAW, KATAR, M55, M65,
+M75, NIGHTSABRE, NIGHTSWORD, SABRE and SCIMITAR, on the cable or wireless: DPI stages with their
+colours, effect, brightness and zone colours, polling rate, sleep timer, lift height, angle snapping
+and the other sensor settings, tilt gestures, device profiles and all buttons, each where the mouse
+has it. OpenLinkHub still drives the mouse. Not tested on real mice: reports are welcome.
+
+The settings form has a new pick list for this: tick entries, and name them.
+
 ## 0.38.0 (2026-12-24)
 
 The last two widgets of the list of 100 ideas:
