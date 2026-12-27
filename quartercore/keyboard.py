@@ -179,8 +179,10 @@ XKB_OFFSET = 8
 
 def key_list(data):
     """/api/input/keyboard and friends: {"30": {"Name": "A", "CommandCode": 30}} -> sorted options."""
+    if not isinstance(data, dict):      # an older OpenLinkHub answers a text for a list it doesn't have
+        return []
     items = []
-    for index, value in (data or {}).items():
+    for index, value in data.items():
         name = value.get("Name") if isinstance(value, dict) else value
         if int(index) == 0 or not name:
             continue

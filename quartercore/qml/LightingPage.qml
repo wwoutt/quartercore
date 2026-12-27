@@ -9,7 +9,7 @@ import QtQuick.Layouts
 Item {
     id: page
     readonly property var effect: lighting.selected
-    readonly property bool isHub: (backend.hubs || []).some(h => h.serial === lighting.serial)
+    readonly property bool isHub: (backend.hubs || []).some(h => h.serial === lighting.serial && h.page === "linkhub")
 
     // Editor values, copied from the selected effect and sent on save
     property var work: ({})

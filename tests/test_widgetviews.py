@@ -96,6 +96,14 @@ class QuietTest(unittest.TestCase):
         self.assertTrue(v.quiet_view(d, {})["quiet"])
         self.assertEqual(v.quiet_view({"PSU1": d["PSU1"]}, {})["reason"], "noDevices")
 
+    def test_fans_that_cannot_be_quiet_do_not_count(self):
+        """Otherwise quiet mode never counts as on, and can't be turned off again."""
+        board = fake_openlinkhub.initial_cooler("motherboard.html")
+        board["devices"]["2"]["profile"] = "Quiet"              # fan 1 is left to the BIOS
+        self.assertTrue(v.quiet_view({"MB1": board}, {})["quiet"])
+        board["devices"]["2"]["headerMode"] = 2
+        self.assertEqual(v.quiet_view({"MB1": board}, {})["reason"], "noDevices")
+
 
 class FanGridAndSensorsTest(unittest.TestCase):
     def test_fan_grid(self):

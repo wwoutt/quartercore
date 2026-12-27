@@ -1,6 +1,7 @@
-# What the headset and mouse pages share: buttons, user profiles, effect and brightness
+# What the headset, mouse and controller pages share: buttons, user profiles, effect and brightness
 # Author: wwoutt (2026-12-27), written by Claude (Anthropic)
 # License: GPL-3.0 or later
+# Modified by wwoutt, 2026-12-27: controllers, whose button numbers don't fit in an int
 #
 # Taken out of headset.py; requests copied from upstream static/js/headset.js,
 # mouse.js and overview.js.
@@ -18,7 +19,7 @@ def N_(text):
 # Assignment types (KeyAssignmentTypes); a global profile is chosen by a text, the others by a number
 GLOBAL_PROFILE = 23
 BUTTON_TYPES = {0: N_("None"), 1: N_("Media keys"), 2: N_("DPI"), 3: N_("Keyboard"),
-                8: N_("Sniper"), 9: N_("Mouse"),
+                4: N_("Controller"), 8: N_("Sniper"), 9: N_("Mouse"),
                 10: N_("Macro"), 11: N_("Profile switch"),
                 GLOBAL_PROFILE: N_("Global profile")}
 
@@ -79,6 +80,8 @@ class DevicePage(QObject):
     """Changes every page with buttons and profiles can make; the data comes from backend.active."""
     page = ""                   # the page kind this object belongs to
     button_path = ""            # where the button assignments go
+    value_paths = (("1", "/api/input/media", key_list), ("3", "/api/input/keyboard", key_list),
+                   ("9", "/api/input/mouse", key_list))
     valuesChanged = Signal()
 
     def __init__(self, backend, parent=None):
@@ -102,8 +105,8 @@ class DevicePage(QObject):
         self.valuesChanged.emit()
         if not serial:
             return
-        for kind, path in (("1", "/api/input/media"), ("3", "/api/input/keyboard"), ("9", "/api/input/mouse")):
-            self.backend.api.get(path, self._store(kind, serial, key_list))
+        for kind, path, convert in self.value_paths:
+            self.backend.api.get(path, self._store(kind, serial, convert))
         self.backend.api.get("/api/macro/", self._store("10", serial, lambda d: [
             {"value": int(m.get("id", k)), "name": m.get("name") or ""}
             for k, m in sorted((d or {}).items(), key=lambda kv: int(kv[0]))]))
@@ -138,7 +141,7 @@ class DevicePage(QObject):
     def setBrightness(self, value):
         self._send("/api/brightness/gradual", {"brightness": max(0, min(100, int(value)))})
 
-    @Slot(int, "QVariantMap")
+    @Slot(float, "QVariantMap")         # float: the highest controller button is 2147483648, past a Qt int
     def setButton(self, key_id, form):
         if form.get("onRelease") and form.get("pressAndHold"):
             self._problem(N_("Press and hold doesn't work together with \"on release\""))

@@ -2501,7 +2501,7 @@ class Edge(QObject):
                 self.setPowerProfile(previous["power"])
             target = s.get("normalProfile") or "Normal" if fans else ""
         if target:
-            for serial in views.speed_hubs(self._raw.get("fullDevices")):
+            for serial in views.speed_hubs(self._raw.get("fullDevices"), target):
                 self.backend.setHubSpeedProfile(serial, target)
         self._rebuild()
 
@@ -2629,7 +2629,7 @@ class Edge(QObject):
         if not view.get("available"):
             return
         target = view["normalProfile"] if view["quiet"] else view["quietProfile"]
-        for serial in views.speed_hubs(self._raw.get("fullDevices")):
+        for serial in views.speed_hubs(self._raw.get("fullDevices"), target):
             self.backend.setHubSpeedProfile(serial, target)
         self._refresh_soon()
 

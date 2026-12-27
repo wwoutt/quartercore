@@ -17,12 +17,11 @@ Flickable {
     ScrollBar.vertical: ScrollBar {}
     readonly property var hs: backend.active
 
-    // Unsaved edits: equalizer band id -> value, zone id -> colour
-    property var eq: ({})
+    // Unsaved edits: zone id -> colour
     property var zones: ({})
 
     readonly property string serial: hs.serial || ""
-    onSerialChanged: { eq = ({}); zones = ({}) }
+    onSerialChanged: zones = ({})
 
     function hex(c) {
         const h = v => ("0" + Math.round(v * 255).toString(16)).slice(-2)
@@ -140,89 +139,11 @@ Flickable {
             }
         }
 
-        // Sound
-        Frame {
-            visible: !!hs.connected && (hs.equalizer || []).length > 0
-            Layout.fillWidth: true
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 10
-                RowLayout {
-                    Label { text: qsTr("Equalizer"); font.bold: true; Layout.fillWidth: true }
-                    Button {
-                        text: qsTr("Flat")
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("All bands to 0 dB")
-                        onClicked: {
-                            const flat = {}
-                            ;(hs.equalizer || []).forEach(b => flat[String(b.id)] = 0)
-                            page.eq = flat
-                        }
-                    }
-                    Button {
-                        text: qsTr("Undo")
-                        enabled: Object.keys(page.eq).length > 0
-                        onClicked: page.eq = ({})
-                    }
-                    Button {
-                        text: qsTr("Save")
-                        icon.name: "document-save"
-                        enabled: Object.keys(page.eq).length > 0
-                        highlighted: enabled
-                        onClicked: { headset.setEqualizer(page.eq); page.eq = ({}) }
-                    }
-                }
-                Label {
-                    visible: hs.drivenBy === "quartercore-core"
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    opacity: 0.6
-                    text: qsTr("quartercore-core saves the equalizer but doesn't apply it yet, like OpenLinkHub with its audio module off.")
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    ColumnLayout {
-                        Layout.preferredWidth: 50
-                        Label { text: "+12 dB"; opacity: 0.6 }
-                        Item { Layout.fillHeight: true }
-                        Label { text: "0"; opacity: 0.6 }
-                        Item { Layout.fillHeight: true }
-                        Label { text: "-12 dB"; opacity: 0.6 }
-                        Layout.preferredHeight: 170
-                        Layout.topMargin: 20
-                    }
-                    Repeater {
-                        model: hs.equalizer || []
-                        delegate: ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 56
-                            spacing: 2
-                            readonly property int current: page.eq[String(modelData.id)] !== undefined
-                                                           ? page.eq[String(modelData.id)] : modelData.value
-                            Label {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: (current > 0 ? "+" : "") + current
-                                font.bold: page.eq[String(modelData.id)] !== undefined
-                            }
-                            Slider {
-                                Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredHeight: 170
-                                orientation: Qt.Vertical
-                                // No stepSize: the KDE style would draw tick marks; values are rounded
-                                from: -12; to: 12
-                                value: current
-                                onMoved: page.edit("eq", String(modelData.id), Math.round(value))
-                            }
-                            Label {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: modelData.name
-                                opacity: 0.7
-                            }
-                        }
-                    }
-                }
-            }
+        EqualizerPanel {
+            visible: !!hs.connected && bands.length > 0
+            controller: headset
+            note: hs.drivenBy === "quartercore-core"
+                  ? qsTr("quartercore-core saves the equalizer but doesn't apply it yet, like OpenLinkHub with its audio module off.") : ""
         }
 
         // Microphone, sidetone, noise cancelling, wheels and sleep

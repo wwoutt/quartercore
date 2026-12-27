@@ -30,7 +30,7 @@ class HeadsetViewTest(unittest.TestCase):
         self.assertEqual(page_kind(fake_openlinkhub.initial_headset()), "headset")
         for template in TEMPLATES:
             self.assertEqual(page_kind({"Template": template}), "headset")
-        self.assertEqual(page_kind({"Template": "memory.html"}), "web")
+        self.assertEqual(page_kind({"Template": "slipstream.html"}), "web")
 
     def view_of(self, template, drop=(), profile=None, **fields):
         device = dict(fake_openlinkhub.initial_headset(), Template=template, **fields)

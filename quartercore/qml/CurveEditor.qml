@@ -1,6 +1,7 @@
 // Speed curve: temperature (x) to speed (y), with draggable points
 // Author: wwoutt (2026-11-10), written by Claude (Anthropic)
 // License: GPL-3.0 or later
+// Modified by wwoutt, 2026-12-27: fixed points for controllers, which only move up and down
 //
 // Drag a point to move it, double-click to add one, right-click a point to
 // remove it. Points past maxTemp (OpenLinkHub uses 200 °C as "and above") are
@@ -17,19 +18,31 @@ ColumnLayout {
     property int maxTemp: 100
     property bool editable: false
     property color lineColor: "#38bdf8"
-    readonly property bool changed: JSON.stringify(work) !== JSON.stringify(sorted(points))
+    property string unit: " °C"
+    property bool fixedPoints: false      // no points to add or remove; the first and last stay put
+    property bool keepEdits: false        // a reload with the same points keeps unsaved edits
+    property bool alsoChanged: false      // something saved together with the curve changed
+    signal undone()
+    readonly property bool changed: alsoChanged || JSON.stringify(work) !== JSON.stringify(sorted(points))
 
     signal save(var points)
 
     property var work: []
-    onPointsChanged: reset()
+    property string loaded
+    onPointsChanged: if (!keepEdits || JSON.stringify(points) !== loaded) reset()
     Component.onCompleted: reset()
 
     function sorted(list) {
         return (list || []).map(p => ({ x: p.x, y: p.y })).sort((a, b) => a.x - b.x)
     }
     function reset() {
+        loaded = JSON.stringify(points)
         work = sorted(points)
+        canvas.requestPaint()
+    }
+
+    function show(list) {
+        work = sorted(list)
         canvas.requestPaint()
     }
 
@@ -43,7 +56,7 @@ ColumnLayout {
             text: qsTr("Undo changes")
             visible: editor.editable
             enabled: editor.changed
-            onClicked: editor.reset()
+            onClicked: { editor.reset(); editor.undone() }
         }
         Button {
             text: qsTr("Save")
@@ -97,7 +110,7 @@ ColumnLayout {
             for (let t = 0; t <= editor.maxTemp; t += step) {
                 const x = toX(t)
                 ctx.beginPath(); ctx.moveTo(x, margin); ctx.lineTo(x, height - margin); ctx.stroke()
-                ctx.textAlign = "center"; ctx.fillText(t + " °C", x, height - margin + 16)
+                ctx.textAlign = "center"; ctx.fillText(t + editor.unit, x, height - margin + 16)
             }
             const pts = editor.work
             if (pts.length === 0)
@@ -121,7 +134,7 @@ ColumnLayout {
                 const p = pts[dragIndex]
                 ctx.fillStyle = pal.text
                 ctx.textAlign = "left"
-                ctx.fillText(p.x + " °C → " + p.y + " %", toX(p.x) + 10, toY(p.y) - 10)
+                ctx.fillText(p.x + editor.unit + " → " + p.y + " %", toX(p.x) + 10, toY(p.y) - 10)
             }
         }
 
@@ -130,12 +143,13 @@ ColumnLayout {
             enabled: editor.editable
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             hoverEnabled: true
+            preventStealing: canvas.dragIndex >= 0     // else the page scrolls along and the point stops
             cursorShape: canvas.hit(mouseX, mouseY) >= 0 ? Qt.PointingHandCursor : Qt.CrossCursor
 
             onPressed: mouse => {
                 const i = canvas.hit(mouse.x, mouse.y)
                 if (mouse.button === Qt.RightButton) {
-                    if (i >= 0 && editor.work.length > 2) {
+                    if (!editor.fixedPoints && i >= 0 && editor.work.length > 2) {
                         const copy = editor.work.slice()
                         copy.splice(i, 1)
                         editor.work = copy
@@ -143,14 +157,14 @@ ColumnLayout {
                     }
                     return
                 }
-                canvas.dragIndex = i
+                canvas.dragIndex = editor.fixedPoints && (i <= 0 || i === editor.work.length - 1) ? -1 : i
                 canvas.requestPaint()
             }
             onPositionChanged: mouse => {
                 if (canvas.dragIndex < 0 || !pressed)
                     return
                 const copy = editor.work.slice()
-                copy[canvas.dragIndex] = { x: Math.round(canvas.toTemp(mouse.x)), y: Math.round(canvas.toSpeed(mouse.y)) }
+                copy[canvas.dragIndex] = { x: editor.fixedPoints ? copy[canvas.dragIndex].x : Math.round(canvas.toTemp(mouse.x)), y: Math.round(canvas.toSpeed(mouse.y)) }
                 editor.work = copy
                 canvas.requestPaint()
             }
@@ -162,7 +176,7 @@ ColumnLayout {
                 }
             }
             onDoubleClicked: mouse => {
-                if (canvas.hit(mouse.x, mouse.y) >= 0)
+                if (editor.fixedPoints || canvas.hit(mouse.x, mouse.y) >= 0)
                     return
                 editor.work = editor.sorted(editor.work.concat([
                     { x: Math.round(canvas.toTemp(mouse.x)), y: Math.round(canvas.toSpeed(mouse.y)) }]))
@@ -173,7 +187,8 @@ ColumnLayout {
 
     Label {
         visible: editor.editable
-        text: qsTr("Drag a point to change it, double-click to add a point, right-click a point to remove it.")
+        text: editor.fixedPoints ? qsTr("Drag a point up or down to change it.")
+              : qsTr("Drag a point to change it, double-click to add a point, right-click a point to remove it.")
         opacity: 0.6
         font.pixelSize: 12
         wrapMode: Text.WordWrap

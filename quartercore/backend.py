@@ -12,14 +12,20 @@ from PySide6.QtGui import QDesktopServices
 from .api import ApiClient
 from .headset import TEMPLATES as HEADSET_TEMPLATES, headset_view
 from .keyboard import is_keyboard, keyboard_view
+from .controller import TEMPLATES as CONTROLLER_TEMPLATES, controller_view
+from .cooler import TEMPLATES as COOLER_TEMPLATES, cooler_view, takes_profile
+from .lightdevice import TEMPLATES as LIGHT_TEMPLATES, light_device_view
 from .mouse import TEMPLATES as MOUSE_TEMPLATES, mouse_view
 
 SYSTEM_INTERVAL_MS = 2000
 DEVICE_LIST_INTERVAL_MS = 15000
 
 # Device pages built into this app, by the OpenLinkHub web template they replace
-NATIVE_TEMPLATES = dict({"lsh.html": "linkhub", "psuhid.html": "psu", "xeneonedge.html": "xeneon"},
-                        **{t: "headset" for t in HEADSET_TEMPLATES}, **{t: "mouse" for t in MOUSE_TEMPLATES})
+NATIVE_TEMPLATES = dict({"lsh.html": "linkhub", "psuhid.html": "psu", "psudongle.html": "psu",
+                         "xeneonedge.html": "xeneon"},
+                        **{t: "headset" for t in HEADSET_TEMPLATES}, **{t: "mouse" for t in MOUSE_TEMPLATES},
+                        **{t: "controller" for t in CONTROLLER_TEMPLATES}, **{t: "cooler" for t in COOLER_TEMPLATES},
+                        **{t: "light" for t in LIGHT_TEMPLATES})
 NO_LABEL = "Set Label"
 
 
@@ -160,6 +166,7 @@ class Backend(QObject):
         self._active_serial = ""
         self._active = {}
         self._speed_profiles = []
+        self._speed_profile_data = {}
 
         self.system_timer = QTimer(self, interval=SYSTEM_INTERVAL_MS, timeout=self.refresh)
         self.devices_timer = QTimer(self, interval=DEVICE_LIST_INTERVAL_MS, timeout=self.refreshDevices)
@@ -197,8 +204,8 @@ class Backend(QObject):
 
     @Property("QVariantList", notify=devicesChanged)
     def hubs(self):
-        """Devices with a native LINK Hub page (for the tray menu)."""
-        return [d for d in self._devices if d["page"] == "linkhub"]
+        """Devices with fans and pumps (for the tray menu)."""
+        return [d for d in self._devices if d["page"] in ("linkhub", "cooler")]
 
     @Property(str, notify=activeChanged)
     def activeSerial(self):
@@ -276,7 +283,7 @@ class Backend(QObject):
     def refreshSpeedProfiles(self):
         def done(ok, data, error):
             if ok:
-                profiles = data.get("data") or {}
+                profiles = self._speed_profile_data = data.get("data") or {}
                 self._speed_profiles = sorted(k for k, v in profiles.items() if not v.get("Hidden"))
                 self.speedProfilesChanged.emit()
         self.api.get("/api/temperatures/", done)
@@ -314,6 +321,12 @@ class Backend(QObject):
                 view = headset_view(device)
             elif page == "mouse":
                 view = mouse_view(device)
+            elif page == "controller":
+                view = controller_view(device)
+            elif page == "cooler":
+                view = cooler_view(device, self._speed_profile_data)
+            elif page == "light":
+                view = light_device_view(device)
             elif page == "xeneon":
                 view = xeneon_view(device)
             else:
@@ -351,13 +364,13 @@ class Backend(QObject):
     @Slot(str, str)
     def setHubSpeedProfile(self, serial, profile):
         """Speed profile for every fan and pump of a hub, also when it isn't the open page (tray menu)."""
-        self._for_all_channels(serial, "/api/speed", profile, lambda ch: ch["hasSpeed"],
+        self._for_all_channels(serial, "/api/speed", profile, lambda ch, raw: ch["hasSpeed"] and takes_profile(raw, profile),
                                self.tr("Speed profile %1 set").replace("%1", profile))
 
     @Slot(str, str)
     def setHubRgbProfile(self, serial, profile):
         """RGB effect for every device on a hub (lighting page)."""
-        self._for_all_channels(serial, "/api/color", profile, lambda ch: not ch["isProbe"],
+        self._for_all_channels(serial, "/api/color", profile, lambda ch, raw: not ch["isProbe"],
                                self.tr("Effect %1 set").replace("%1", profile))
 
     def _for_all_channels(self, serial, path, profile, wanted, message):
@@ -365,12 +378,13 @@ class Backend(QObject):
             if not ok:
                 self.notify.emit(error, False)
                 return
-            view = link_hub_view(data.get("device") or {})
-            for ch in view["channels"]:
-                if wanted(ch):
-                    self.api.post(path, {"deviceId": serial, "channelId": ch["channelId"],
-                                         "profile": profile}, report)
-            self.notify.emit(message, True)
+            device = data.get("device") or {}
+            channels = [ch["channelId"] for ch in link_hub_view(device)["channels"]
+                        if wanted(ch, device["devices"][str(ch["channelId"])])]
+            for channel in channels:
+                self.api.post(path, {"deviceId": serial, "channelId": channel, "profile": profile}, report)
+            self.notify.emit(message if channels else self.tr("Nothing on this device can use %1").replace("%1", profile),
+                             bool(channels))
 
         def report(ok, data, error):
             if not ok:

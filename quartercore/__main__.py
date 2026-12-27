@@ -30,6 +30,9 @@ from .customwidgets.manager import CustomWidgets
 from .edge import Edge
 from .edgeeditor import EdgeEditor
 from .headset import Headset
+from .controller import Controller
+from .cooler import Cooler
+from .lightdevice import LightDevice
 from .mouse import Mouse
 from .homeassistant import HomeAssistant
 from .edgelayout import CELL
@@ -123,6 +126,12 @@ def main():
     context.setContextProperty("headset", headset)
     mouse_device = Mouse(backend)
     context.setContextProperty("mouseDevice", mouse_device)
+    controller_device = Controller(backend)
+    context.setContextProperty("controllerDevice", controller_device)
+    cooler_device = Cooler(backend)
+    context.setContextProperty("coolerDevice", cooler_device)
+    light_device = LightDevice(backend)
+    context.setContextProperty("lightDevice", light_device)
     home_assistant = HomeAssistant(settings, app)
     context.setContextProperty("homeAssistant", home_assistant)
     edge = Edge(backend, home_assistant=home_assistant)

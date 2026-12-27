@@ -85,10 +85,10 @@ with the hardware has reported that it works.
 | Headsets | **done** (0.39) | HS80 MAX, HS80 MAX V2 (not tested); then VIRTUOSO, HS55, VOID V2, HS80 RGB, VOID ELITE |
 | Keyboards | done, tested on the K100 only | K100; then the other keyboards |
 | Mice and their Slipstream dongles | **done** (0.39, not tested) | later |
-| Controllers (SCUF) | next | later |
-| Commander Core, XT, DUO and PRO, H100i-H170i and other coolers | later | last, after step F: a bug can overheat a computer |
-| Lighting (Lighting Node, LT100, ST100, mouse mats), LCDs, NEXUS | later | later |
-| Memory, USB-dongle power supplies | later | later; memory is written over SMBus, where a mistake can damage the module |
+| Controllers (SCUF) | **done** (0.41, not tested) | later |
+| Commander Core, XT, DUO and PRO, H100i-H170i and other coolers | **done** (0.41, not tested) | last, after step F: a bug can overheat a computer |
+| Lighting (Lighting Node, LT100, ST100, mouse mats), LCDs, NEXUS | **done** (0.41, not tested) | later |
+| Memory, motherboard fan headers, USB-dongle power supplies | **done** (0.41, not tested) | later; memory is written over SMBus, where a mistake can damage the module |
 
 ### Safety for step F (fans and pump)
 - A bug in the fan or pump control can overheat the computer, so this step

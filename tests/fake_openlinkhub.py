@@ -213,6 +213,193 @@ def initial_mouse(template="m75W.html", usb=False, **profile):
     }
 
 
+def initial_controller(usb=False, **profile):
+    """A SCUF ENVISION PRO with the start values of upstream scufenvisionproWU.go."""
+    def button(name, **fields):
+        return dict({"name": name, "default": True, "actionType": 0, "actionCommand": 0, "actionHold": False,
+                     "onRelease": False, "deviceId": ""}, **fields)
+    def analog(dead_zone):
+        return {"DeadZoneMin": dead_zone, "DeadZoneMax": dead_zone,
+                "points": {str(i): {"x": i * 20, "y": i * 20} for i in range(6)}}
+    return {
+        "serial": "SC1", "product": "SCUF ENVISION PRO", "firmware": "1.4.20", "Template": "scufenvisionproW.html",
+        "Connected": True, "Usb": usb, "BatteryLevel": 71,
+        "userProfiles": {"default": {"Active": True}}, "profileOrder": None,
+        "DeviceProfile": dict({
+            "RGBProfile": "controller", "BrightnessSlider": 80, "SleepMode": 15,
+            "ZoneColors": {"0": {"Name": "Controller", "Color": rgb(0, 255, 255)}},
+            "LeftVibrationValue": 100, "RightVibrationValue": 60,
+            "LeftThumbStickMode": 0, "LeftThumbStickSensitivityX": 5, "LeftThumbStickSensitivityY": 5,
+            "LeftThumbStickInvertY": False,
+            "RightThumbStickMode": 1, "RightThumbStickSensitivityX": 20, "RightThumbStickSensitivityY": 25,
+            "RightThumbStickInvertY": True,
+            "AnalogData": {"0": analog(5), "1": analog(5), "2": analog(2), "3": analog(2)},
+        }, **profile),
+        "RGBModes": ["controller", "off", "rainbow", "static"],
+        "SleepModes": {"0": "Never", "15": "15 minutes", "60": "1 hour"},
+        "ThumbStickModes": {"0": "None", "1": "Mouse", "2": "Thumbstick"},
+        "KeyAssignment": {"1": button("A"), "2": button("B"), "2048": button("L2"), "4096": button("R2"),
+                          "268435456": button("G3", default=False, actionType=1, actionCommand=1, actionHold=True),
+                          "2147483648": button("Profile")},
+        "KeyAssignmentTypes": {"0": "None", "1": "Media Keys", "2": "DPI", "3": "Keyboard", "4": "Controller",
+                               "8": "Sniper", "9": "Mouse", "10": "Macro"},
+    }
+
+
+def initial_cooler(template="ccxt.html", **profile):
+    """A Commander hub or cooler, with the fields and start values of its upstream driver."""
+    def part(channel, name, **fields):
+        return dict({"channelId": channel, "deviceId": "Fan-%d" % channel, "name": name, "rpm": 0, "temperature": 0,
+                     "temperatureString": "", "description": "Fan", "profile": "", "rgb": "", "label": "Set Label",
+                     "HasSpeed": False, "HasTemps": False, "IsTemperatureProbe": False}, **fields)
+
+    def fan(channel, **fields):
+        return part(channel, **dict({"name": "Fan %d" % (channel + 1), "rpm": 900, "profile": "Normal", "HasSpeed": True}, **fields))
+
+    def probe(channel):
+        return part(channel, "Temperature Probe 0", description="Probe", temperature=31, temperatureString="31.0 °C",
+                    HasTemps=True, IsTemperatureProbe=True)
+
+    def light(channel, name="QL RGB Series Fan", **fields):
+        return part(channel, name, description="LED", rgb="static", **fields)
+
+    def own(*channels):
+        return {str(c): {"0": {"Enabled": False, "RGBStartColor": rgb(0, 255, 255), "RGBMiddleColor": rgb(0, 0, 0),
+                               "RGBEndColor": rgb(255, 0, 0), "RgbModeSpeed": 3}} for c in channels}
+    led_types = [{"Index": 0, "Name": "No Device", "Total": 0}, {"Index": 1, "Name": "HD RGB Series Fan", "Total": 12},
+                 {"Index": 5, "Name": "QL RGB Series Fan", "Total": 34}]
+    amounts = {str(i): "%d Devices" % i for i in range(7)}
+    pump = {"description": "Pump", "rpm": 2400, "temperatureString": "33.5 °C", "HasTemps": True}
+    fixed = {"0": "Quiet", "1": "Normal", "2": "Performance"}
+    device = {
+        "serial": "CO1", "firmware": "2.10.219", "Template": template,
+        "userProfiles": {"default": {"Active": True}, "game": {"Active": False}},
+        "RGBModes": ["cpu-temperature", "off", "rainbow", "static"],
+    }
+    values = {"BrightnessSlider": 90, "RGBCluster": False, "OpenRGBIntegration": False}
+    if template in ("cc.html", "ccxt.html", "cduo.html"):
+        device.update(product={"cc.html": "Commander Core", "ccxt.html": "Commander Core XT"}.get(template, "Commander DUO"),
+                      devices={"0": fan(0), "1": fan(1, label="Front"), "6": probe(6)},
+                      rgbDevices={"0": light(0), "1": light(1, label="Top")})
+        values["RGBOverride"] = own(0, 1)
+    if template == "cc.html":
+        device["devices"]["0"].update(pump, name="H150i ELITE CAPELLIX", description="AIO")
+        device.update(HasLCD=True, LCDModes={"0": "Liquid Temperature", "2": "CPU Temperature", "10": "Image / GIF"},
+                      LCDRotations={"0": "default", "1": "90 degrees"}, LCDBrightnessLevels={"1": "Off", "64": "100 %"})
+        values.update(LCDMode=2, LCDRotation=0, LCDBrightness=64)
+    if template == "ccxt.html":
+        device.update(ExternalLedDevice=led_types, ExternalLedDeviceAmount=amounts, IsCase=False,
+                      FreeLedPorts={"2": "RGB Port 3", "3": "RGB Port 4"})
+        values.update(ExternalHubDeviceType=5, ExternalHubDeviceAmount=3, CustomLEDs={"2": 1})
+    if template in ("ccxt.html", "cduo.html"):
+        for item in device["rgbDevices"].values():
+            item.update(probeId=0, minTemp=0, maxTemp=60)
+    if template == "cduo.html":
+        values["CommanderDuoOverride"] = {"0": {"Enabled": False, "LedChannels": 20}, "1": {"Enabled": False, "LedChannels": 0}}
+    if template == "cpro.html":
+        device.update(product="Commander PRO", devices={"0": fan(0), "6": probe(6), "10": light(10, "HD RGB Series Fan")},
+                      ExternalLedDevice=led_types[1:], ExternalLedDeviceAmount=amounts,
+                      RailVoltages={"0": {"Name": "12V", "Value": 12.08}, "1": {"Name": "5V", "Value": 5.02}})
+        values["ExternalHubs"] = {"0": {"PortId": 0, "ExternalHubDeviceType": 1, "ExternalHubDeviceAmount": 1},
+                                  "1": {"PortId": 1, "ExternalHubDeviceType": 0, "ExternalHubDeviceAmount": 0}}
+    if template in ("elite.html", "platinum.html", "hydro.html", "cone.html"):
+        device.update(product={"elite.html": "iCUE H100i RGB PRO XT", "platinum.html": "H100i PLATINUM",
+                               "hydro.html": "H100i V2"}.get(template, "CORSAIR ONE"),
+                      ActiveDevice={"pumpLeds": 16, "fanLeds": 0},
+                      devices={"0": fan(0, name="Pump", rgb="static", **pump), "1": fan(1, rgb="static", PumpModes={})})
+        if template != "platinum.html":
+            device["devices"]["0"]["PumpModes"] = {"40": "Quiet", "66": "Performance"} if template == "hydro.html" else fixed
+    if template == "elite.html":
+        values["RGBOverride"] = own(0, 1)
+    if template == "cone.html":
+        device["devices"]["0"].update(HasGpuSpeed=True, gpuRpm=2100, HasGpuTemperatures=True, gpuTemperatureString="36.0 °C")
+        device["rgbDevices"] = {"0": light(0, "Front Left"), "1": light(1, "Front Right")}
+        values.update(RGBOverride=own(0, 1), UseGpuTemperature=False)
+    if template == "motherboard.html":
+        modes = {"1": "PWM", "2": "BIOS"}
+        device.update(product="X870E AORUS ELITE WIFI7", firmware="", RGBModes=None, devices={
+            "1": fan(1, name="CPU Fan", headerMode=2, operatingModes=modes),
+            "2": fan(2, name="Fan 2", headerMode=1, operatingModes=modes, label="Pump")})
+        values = {}
+    device["DeviceProfile"] = dict(values, **profile)
+    return device
+
+
+def initial_light(template="lnpro.html", **profile):
+    """A lighting node, LT100, ST100, mouse mat, screen or NEXUS, with the fields of its upstream driver."""
+    def light(channel, name, **fields):
+        return dict({"channelId": channel, "deviceId": "LED-%d" % channel, "name": name, "description": "LED",
+                     "rgb": "static", "label": "Set Label"}, **fields)
+
+    def rows(*found):
+        return {"row": {str(r): {"zones": {str(z): {"name": name, "color": rgb(0, 255, 255)} for z, name in zones}}
+                        for r, zones in enumerate(found)}}
+
+    def own(name, **fields):
+        return dict({"name": name, "speed": 1, "direction": 0, "alternate": False, "startColor": rgb(0, 255, 255),
+                     "endColor": rgb(255, 0, 0), "singleColor": False, "canAlternate": False, "noColor": False,
+                     "hasDirection": False, "hasSpeed": False}, **fields)
+    products = {"lncore.html": "LIGHTING NODE CORE", "lnpro.html": "LIGHTING NODE PRO", "lt100.html": "LT100",
+                "st100.html": "ST100", "mm700.html": "MM700", "mm800.html": "MM800 RGB POLARIS",
+                "xc7.html": "XC7 ELITE LCD", "nautilusLcd.html": "NAUTILUS LCD", "memory.html": "Memory", "nexus.html": "ICUE NEXUS"}
+    device = {"serial": "LI1", "product": products[template], "firmware": "1.4.32", "Template": template,
+              "userProfiles": {"default": {"Active": True}, "game": {"Active": False}}, "devices": {}}
+    values = {}
+    if template not in ("nautilusLcd.html", "nexus.html"):
+        values["BrightnessSlider"] = 80
+        device["RGBModes"] = ["off", "rainbow", "static"]
+    if template in ("lncore.html", "lnpro.html"):
+        device.update(devices={"0": light(0, "QL RGB Series Fan"), "1": light(1, "QL RGB Series Fan", label="Top")},
+                      ExternalLedDevice=[{"Index": 1, "Name": "HD RGB Series Fan", "Total": 12},
+                                         {"Index": 5, "Name": "QL RGB Series Fan", "Total": 34}],
+                      ExternalLedDeviceAmount={str(i): "%d Devices" % i for i in range(7)},
+                      HardwareModes={"0": "Color Pulse", "4": "Rainbow", "8": "Visor"})
+        values.update(HardwareMode=0)
+    if template == "lncore.html":
+        values.update(ExternalHubDeviceType=5, ExternalHubDeviceAmount=2)
+    if template == "lnpro.html":
+        values["ExternalHubs"] = {"0": {"PortId": 0, "ExternalHubDeviceType": 5, "ExternalHubDeviceAmount": 2},
+                                  "1": {"PortId": 1, "ExternalHubDeviceType": 0, "ExternalHubDeviceAmount": 0}}
+    if template == "lt100.html":
+        device["devices"] = {"0": light(0, "LT 100 #0"), "1": light(1, "LT 100 #1")}
+        values.update(HardwareLight=1, HardwareLights={
+            "1": own("Color Pulse", canAlternate=True, hasSpeed=True), "5": own("Rainbow", noColor=True, hasSpeed=True),
+            "7": own("Sequential", singleColor=True, hasDirection=True, hasSpeed=True)})
+    if template == "memory.html":
+        module = {"memoryType": 5, "sku": "CMH32GX5M2B6000C30", "temperature": 41, "temperatureString": "41.0 °C", "ledChannels": 10}
+        device.update(firmware="", SkuLine="VENGEANCE RGB DDR5", devices={
+            "0": light(0, "VENGEANCE RGB DDR5", **module), "1": light(1, "VENGEANCE DDR5", **dict(module, ledChannels=0))})
+        values["RGBOverride"] = {"0": {"0": {"Enabled": False, "RGBStartColor": rgb(0, 255, 255), "RGBMiddleColor": rgb(0, 0, 0),
+                                              "RGBEndColor": rgb(255, 0, 0), "RgbModeSpeed": 1}}}
+    if template in ("st100.html", "mm700.html"):
+        device["RGBModes"].append("stand" if template == "st100.html" else "mousepad")
+        values["Stand"] = rows([(1, "Logo")], [(2, ""), (3, ""), (4, "")], [(5, ""), (6, "")], [(7, ""), (8, ""), (9, "")]) \
+            if template == "st100.html" else rows([(1, ""), (2, "LOGO")], [(3, "")])
+    if template == "st100.html":
+        bands = ("32", "64", "125", "250", "500", "1K", "2K", "4K", "8K", "16K")
+        values["Equalizers"] = {str(i + 1): {"Name": name, "Value": 0} for i, name in enumerate(bands)}
+    if template == "mm800.html":
+        device["RGBModes"].append("mousepad")
+        values["Mousepad"] = rows(*[[(n, str(n)), (16 - n, str(16 - n))] for n in range(1, 5)], [(n, str(n)) for n in range(5, 12)])
+    if template in ("xc7.html", "nautilusLcd.html"):
+        device.update(HasLCD=True, LCDModes={"2": "CPU Temperature", "9": "Time", "10": "Image / GIF"},
+                      LCDRotations={"0": "default", "1": "90 degrees"})
+        values.update(LCDMode=2, LCDRotation=0)
+    if template == "xc7.html":
+        device.update(Temperature=31.5, temperatureString="31.5 °C")
+    if template == "nautilusLcd.html":
+        device["LCDBrightnessLevels"] = {"1": "Off", "33": "33 %", "100": "100 %"}
+        values["LCDBrightness"] = 100
+    if template == "nexus.html":
+        device.update(HasLCD=True, LCDModes={}, LCDProfiles={"profiles": {
+            "default": {"name": "Default Data"}, "cpu-info": {"name": "CPU Statistics"}, "time-info": {"name": "Date & Time"}}})
+        values["LCDMode"] = "cpu-info"
+    if "RGBModes" in device:
+        values["RGBProfile"] = "static"
+    device["DeviceProfile"] = dict(values, **profile)
+    return device
+
+
 # XENEON EDGE: two sets of widgets, so all 16 can be checked (OpenLinkHub has 11 areas)
 EDGE_AREAS = {
     1: [(1, 1), (2, 2), (3, 6), (4, 7), (5, 8), (6, 9), (7, 10), (8, 11), (9, 3), (10, 5), (11, 4)],

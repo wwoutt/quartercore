@@ -79,6 +79,27 @@ not audited by an independent developer.
     and colours, effect, brightness, zone colours, polling rate, sleep timer, lift
     height, sensor switches, tilt gestures, device profiles and button assignments,
     each where the mouse has it.
+  - **Controller** (SCUF ENVISION PRO and V2, not tested on a real one): effect,
+    brightness, colour, vibration, thumbsticks as a mouse, curves and dead zones of
+    sticks and triggers, sleep timer, device profiles and button assignments.
+  - **Commander hubs and coolers** (Commander Core, Core XT, DUO and PRO, the H80i to
+    H150i coolers that connect by USB, and the CORSAIR ONE; not tested on real ones):
+    speed and temperature of every fan, pump and probe, a temperature profile or pump
+    speed for each, effect, own colours and labels, what is connected to the LED ports,
+    the screen on the pump, RGB cluster, OpenRGB and device profiles. OpenLinkHub keeps
+    driving the cooler, with its own protection against overheating.
+  - **Lighting, screens and NEXUS** (Lighting Node CORE and PRO, LT100, ST100 headset
+    stand, MM700 and MM800 mouse mats, XC7 and NAUTILUS LCD, iCUE NEXUS; not tested on
+    real ones): effects, brightness, zone colours on a drawing of the device, what is
+    connected to the LED ports, the light the device shows without OpenLinkHub, the
+    equalizer of the ST100, what a screen shows, and device profiles, each where the
+    device has it.
+  - **Memory** (VENGEANCE RGB, DOMINATOR and the like; not tested on real modules):
+    temperature, effect and own colours per module, brightness, RGB cluster, OpenRGB and
+    device profiles. OpenLinkHub finds memory only after its own setup for it.
+  - **Motherboard fan headers** (the boards OpenLinkHub knows, with `enableMotherboard` on in
+    its settings; not tested on a real one): speed of every fan, a temperature profile for
+    each, and whether the motherboard or OpenLinkHub drives it.
   - **XENEON EDGE kiosk** (native, off by default): a fullscreen window on the
     2560 × 720 output with all 16 OpenLinkHub widgets made in QML: date and time,
     weather (Open-Meteo, for the city set in OpenLinkHub), media player with
@@ -215,9 +236,7 @@ not audited by an independent developer.
 - **Not a replacement for OpenLinkHub (yet).** For Corsair devices OpenLinkHub must be
   installed and running; the kiosk, the overview and the warnings work without it. Moving the device control into
   Quartercore, one device at a time, is planned in [ROADMAP.md](ROADMAP.md) (part 2).
-- **Not complete.** Most device types (controllers, other coolers and
-  hubs than the iCUE LINK System Hub, memory, USB-dongle power supplies, LCDs, per-LED
-  colours) still use the web interface. Temperature profiles
+- **Not complete.** Pictures for LCD screens and per-LED colours still use the web interface. Temperature profiles
   with probes, external sensors or multiple GPUs, and the step table used when
   `graphProfiles` is off, are only in the web interface for now.
   See [ROADMAP.md](ROADMAP.md).

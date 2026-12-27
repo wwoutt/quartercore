@@ -16,11 +16,15 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QCoreApplication  # noqa: E402
 
 import fake_openlinkhub  # noqa: E402
-from quartercore.backend import Backend, psu_view  # noqa: E402
+from quartercore.backend import Backend, page_kind, psu_view  # noqa: E402
 from test_backend import wait  # noqa: E402
 
 
 class PsuViewTest(unittest.TestCase):
+    def test_both_connections_have_the_page(self):
+        for template in ("psuhid.html", "psudongle.html"):      # by USB, or with the older USB dongle
+            self.assertEqual(page_kind({"Template": template}), "psu")
+
     def test_grouping(self):
         view = psu_view(fake_openlinkhub.PSU)
         self.assertEqual(view["power"], 110)

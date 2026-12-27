@@ -12,6 +12,8 @@ import shutil
 from pathlib import Path
 import subprocess
 
+from .cooler import takes_profile
+
 
 # --- RGB brightness (29) ---
 
@@ -146,12 +148,14 @@ def battery_alert_view(rows, settings):
 
 # --- quiet mode (33) ---
 
-def speed_hubs(devices):
-    """Devices with fan or pump channels: serial -> the speed profiles of those channels."""
+def speed_hubs(devices, wanted=""):
+    """Devices with fan or pump channels: serial -> the speed profiles of those channels.
+    With wanted: only the channels that can have that profile."""
     out = {}
     for serial, d in (devices or {}).items():
         # Only channels with a speed profile: a power supply fan has a fan mode instead
-        profiles = [c["profile"] for c in (d.get("devices") or {}).values() if c.get("HasSpeed") and c.get("profile")]
+        profiles = [c["profile"] for c in (d.get("devices") or {}).values()
+                    if c.get("HasSpeed") and c.get("profile") and (not wanted or takes_profile(c, wanted))]
         if profiles:
             out[serial] = profiles
     return out
@@ -160,10 +164,11 @@ def speed_hubs(devices):
 def quiet_view(devices, settings):
     if devices is None:
         return {"available": False, "reason": "noOpenLinkHub"}
-    hubs = speed_hubs(devices)
+    quiet = settings.get("quietProfile") or "Quiet"
+    # A fan the motherboard drives never gets the quiet profile, so it doesn't count
+    hubs = speed_hubs(devices, quiet)
     if not hubs:
         return {"available": False, "reason": "noDevices"}
-    quiet = settings.get("quietProfile") or "Quiet"
     every = [p for profiles in hubs.values() for p in profiles]
     return {"available": True, "quiet": bool(every) and all(p == quiet for p in every),
             "quietProfile": quiet, "normalProfile": settings.get("normalProfile") or "Normal",
